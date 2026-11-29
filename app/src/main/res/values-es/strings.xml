@@ -294,4 +294,6 @@
     <string name="follow_section">Desarrolladores que sigues</string>
     <string name="follow_new_app">Nuevo de %1$s</string>
     <string name="follow_new_app_body">%1$s acaba de salir. Toca para verla.</string>
+    <string name="settings_icon_badge">Número en el icono</string>
+    <string name="settings_icon_badge_body">Muestra cuántas actualizaciones hay pendientes en el icono de APKOrbit</string>
 </resources>

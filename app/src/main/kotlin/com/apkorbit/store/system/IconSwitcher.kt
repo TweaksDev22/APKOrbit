@@ -42,6 +42,8 @@ object IconSwitcher {
         ThemeChoice.entries.filter { it != theme }.forEach {
             pm.setComponentEnabledSetting(alias(context, it), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
+        // The badge belongs to the launcher entry: move it to the new one.
+        LauncherBadge.refresh(context)
     }
 
     /** The theme whose icon is showing now. */

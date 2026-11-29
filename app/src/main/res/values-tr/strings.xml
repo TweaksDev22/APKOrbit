@@ -294,4 +294,6 @@
     <string name="follow_section">Takip ettiğiniz geliştiriciler</string>
     <string name="follow_new_app">%1$s yeni bir uygulama yayınladı</string>
     <string name="follow_new_app_body">%1$s çıktı. Görmek için dokunun.</string>
+    <string name="settings_icon_badge">Simgede sayı</string>
+    <string name="settings_icon_badge_body">Bekleyen güncelleme sayısını APKOrbit simgesinde gösterir</string>
 </resources>

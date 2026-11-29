@@ -57,4 +57,28 @@ class LocalStoreTest {
         store.saveUpdates(listOf(update("a", 5)))
         assertEquals(listOf(PendingUpdate("a", "a", 5, 1)), LocalStore(context).pendingUpdates())
     }
+
+    @Test
+    fun installedUpdateLeavesTheBadgeCount() {
+        val store = LocalStore(context)
+        store.saveUpdates(listOf(update("a", 2), update("b", 3)))
+        val sent = org.robolectric.Shadows.shadowOf(context as android.app.Application).broadcastIntents
+            .last { it.action == "android.intent.action.BADGE_COUNT_UPDATE" }
+        assertEquals(2, sent.getIntExtra("badge_count", -1))
+        store.dropPending("a")
+        assertEquals(listOf("b"), store.pendingUpdates().map { it.packageName })
+        val after = org.robolectric.Shadows.shadowOf(context as android.app.Application).broadcastIntents
+            .last { it.action == "android.intent.action.BADGE_COUNT_UPDATE" }
+        assertEquals(1, after.getIntExtra("badge_count", -1))
+    }
+
+    @Test
+    fun followedDeveloperReportsOnlyNewApps() {
+        val store = LocalStore(context)
+        store.follow(FollowedDeveloper("dev1", "Dev", known = setOf("x", "y")))
+        assertEquals(setOf("z"), store.markSeen("dev1", setOf("x", "y", "z")))
+        assertEquals(emptySet(), LocalStore(context).markSeen("dev1", setOf("x", "z")))
+        store.unfollow("dev1")
+        kotlin.test.assertFalse(store.isFollowing("dev1"))
+    }
 }

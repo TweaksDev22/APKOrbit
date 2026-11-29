@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.LooksOne
 import androidx.compose.material.icons.rounded.Vibration
 import com.apkorbit.store.ui.components.bouncyClick
 import androidx.compose.material.icons.rounded.FormatSize
@@ -198,6 +199,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             var alerts by remember { mutableStateOf(g.settings.updateAlerts) }
             var sound by remember { mutableStateOf(g.settings.installSound) }
             var haptics by remember { mutableStateOf(g.settings.haptics) }
+            var badge by remember { mutableStateOf(g.settings.iconBadge) }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)) {
                 ToggleRow(Icons.Rounded.NotificationsActive, stringResource(R.string.settings_notifications), stringResource(R.string.settings_update_alerts), alerts) {
                     alerts = it; g.settings.updateAlerts = it; reschedule()
@@ -210,6 +212,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Divider()
                 ToggleRow(Icons.Rounded.Vibration, stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_body), haptics) {
                     haptics = it; g.settings.haptics = it; com.apkorbit.store.system.Feedback.hapticsOn = it
+                }
+                Divider()
+                ToggleRow(Icons.Rounded.LooksOne, stringResource(R.string.settings_icon_badge), stringResource(R.string.settings_icon_badge_body), badge) {
+                    badge = it; g.settings.iconBadge = it; com.apkorbit.store.system.LauncherBadge.refresh(g.appContext)
                 }
             }
 

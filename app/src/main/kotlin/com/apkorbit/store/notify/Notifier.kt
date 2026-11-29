@@ -239,6 +239,8 @@ class Notifier(appContext: Context) {
         themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
             .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.notif_updates_title, count))
+            .setNumber(count)
+            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
             .setContentText(names.take(4).joinToString(AppSettings(appContext).language.comma))
             .setStyle(NotificationCompat.BigTextStyle().bigText(names.joinToString(AppSettings(appContext).language.comma)))
             .setAutoCancel(true)

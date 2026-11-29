@@ -295,4 +295,6 @@
     <string name="follow_section">Developers you follow</string>
     <string name="follow_new_app">New from %1$s</string>
     <string name="follow_new_app_body">%1$s just landed. Tap to see it.</string>
+    <string name="settings_icon_badge">Count on the app icon</string>
+    <string name="settings_icon_badge_body">Shows how many updates are waiting on the APKOrbit icon</string>
 </resources>

@@ -68,6 +68,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_GROUP, true)
         set(value) = prefs.edit { putBoolean(KEY_GROUP, value) }
 
+    /** The number of waiting updates on the launcher icon. */
+    var iconBadge: Boolean
+        get() = prefs.getBoolean(KEY_ICON_BADGE, true)
+        set(value) = prefs.edit { putBoolean(KEY_ICON_BADGE, value) }
+
     /** A short chime when an install or update finishes. */
     var installSound: Boolean
         get() = prefs.getBoolean(KEY_SOUND, true)
@@ -140,6 +145,7 @@ class AppSettings(context: Context) {
         private const val KEY_SMALLEST_FIRST = "smallest_first"
         private const val KEY_GROUP = "group_notifications"
         private const val KEY_SOUND = "install_sound"
+        private const val KEY_ICON_BADGE = "icon_badge"
         private const val KEY_HAPTICS = "haptics"
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_COMPACT = "compact"

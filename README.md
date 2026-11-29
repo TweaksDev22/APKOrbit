@@ -83,6 +83,7 @@ Highlights:
   category grid.
 - **Recommendations:** "Because you installed …" sections based on your apps.
 - **New this week:** a shelf of apps that launched in the last few days, picked from the trending and top charts by their Play launch date (falls back to the last month when the week is quiet).
+- **Update count on the icon:** the number of waiting updates shows on the APKOrbit icon (Huawei/Honor launchers directly; others through the updates notification). Can be turned off in Settings.
 - **Follow developers:** tap *Follow* on a developer's page and get a notification when they release a new app. Followed developers show up as chips on Discover.
 - **Search** with suggestions, voice search and paging.
 - **App pages:**

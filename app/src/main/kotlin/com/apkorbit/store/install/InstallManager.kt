@@ -211,6 +211,8 @@ class InstallManager(
             val landed = (installed.versionCode(pkg) ?: -1) >= r.versionCode
             if (landed || result is AppInstaller.Result.Success) {
                 installed.markStoreApp(pkg)
+                this@InstallManager.local.dropPending(pkg)
+                com.apkorbit.store.widget.UpdatesWidget.refresh(context)
                 downloader.clear(pkg)
                 set(pkg, InstallState.Installed)
                 notifier.installed(pkg, r.label, update = updating, icon = icon)

@@ -58,6 +58,7 @@ data class PendingUpdate(val packageName: String, val name: String, val versionC
 data class FollowedDeveloper(val id: String, val name: String, val imageUrl: String = "", val known: Set<String> = emptySet())
 
 class LocalStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("local", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -155,14 +156,19 @@ class LocalStore(context: Context) {
 
     // ---- Last known updates (widget) ------------------------------------------------------
 
-    fun saveUpdates(updates: List<AppUpdate>) = prefs.edit {
-        putString(
-            KEY_UPDATES,
-            json.encodeToString(
-                ListSerializer(PendingUpdate.serializer()),
-                updates.map { PendingUpdate(it.app.packageName, it.app.name, it.newVersionCode, it.offerType) },
-            ),
-        )
+    fun saveUpdates(updates: List<AppUpdate>) = savePending(
+        updates.map { PendingUpdate(it.app.packageName, it.app.name, it.newVersionCode, it.offerType) },
+    )
+
+    /** An update was installed: it is no longer waiting (widget, tile and icon badge). */
+    fun dropPending(packageName: String) {
+        val now = pendingUpdates()
+        if (now.any { it.packageName == packageName }) savePending(now.filterNot { it.packageName == packageName })
+    }
+
+    private fun savePending(list: List<PendingUpdate>) {
+        prefs.edit { putString(KEY_UPDATES, json.encodeToString(ListSerializer(PendingUpdate.serializer()), list)) }
+        com.apkorbit.store.system.LauncherBadge.show(appContext, list.size)
     }
 
     fun pendingUpdates(): List<PendingUpdate> = prefs.getString(KEY_UPDATES, null)

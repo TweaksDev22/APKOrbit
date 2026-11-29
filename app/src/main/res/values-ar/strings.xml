@@ -311,4 +311,6 @@
     <string name="follow_section">مطوّرون تتابعهم</string>
     <string name="follow_new_app">جديد من %1$s</string>
     <string name="follow_new_app_body">نزل %1$s للتو. اضغط لتشوفه.</string>
+    <string name="settings_icon_badge">العدد على أيقونة التطبيق</string>
+    <string name="settings_icon_badge_body">يعرض عدد التحديثات المنتظرة على أيقونة APKOrbit</string>
 </resources>
