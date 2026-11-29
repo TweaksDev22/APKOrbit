@@ -48,6 +48,15 @@ enum class ThemeChoice(val palette: Palette) {
             glassTop = Color(0x21FFFFFF), glassBottom = Color(0x0DFFFFFF), rimTop = Color(0x61FFFFFF), rimBottom = Color(0x0FFFFFFF),
         ),
     ),
+    /** Pure black for OLED screens, silver accents, clear glass. */
+    DARK(
+        Palette(
+            night = Color(0xFF000000), deep = Color(0xFF0D0D10), stroke = Color(0xFF2A2A30),
+            primary = Color(0xFFE8E8EE), secondary = Color(0xFF8E95A8), tertiary = Color(0xFF3A3F55),
+            text = Color(0xFFF2F2F5), textDim = Color(0xFF8D8F99), onAccent = Color(0xFF000000), bar = Color(0xE6101014),
+            glassTop = Color(0x1AFFFFFF), glassBottom = Color(0x08FFFFFF), rimTop = Color(0x4DFFFFFF), rimBottom = Color(0x0DFFFFFF),
+        ),
+    ),
     AURORA(
         Palette(
             night = Color(0xFF0B0618), deep = Color(0xFF150C28), stroke = Color(0xFF3A2858),

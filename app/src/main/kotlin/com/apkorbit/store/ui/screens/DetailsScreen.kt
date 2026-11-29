@@ -92,7 +92,7 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         installedVersion = app.installedApps.versionCode(packageName)
     }
 
-    fun install(details: AppDetails) = app.installs.install(packageName, details.versionCode, details.offerType)
+    fun install(details: AppDetails) = app.installs.install(packageName, details.versionCode, details.offerType, details.summary.name)
 
     fun cancel() = app.installs.cancel(packageName)
 

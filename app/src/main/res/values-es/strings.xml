@@ -95,4 +95,18 @@
     <string name="error_not_found">App no encontrada</string>
     <string name="error_not_purchased">No compraste esta app con esta cuenta</string>
     <string name="error_generic">Algo salió mal: %1$s</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="settings_theme">Tema</string>
+    <string name="account_settings">Ajustes</string>
+    <string name="tab_device">En el dispositivo</string>
+    <string name="device_none">No se encontraron apps instaladas</string>
+    <string name="notif_channel_downloads">Descargas e instalaciones</string>
+    <string name="notif_channel_updates">Actualizaciones de apps</string>
+    <string name="notif_downloading">Descargando %1$s</string>
+    <string name="notif_installing">Instalando %1$s</string>
+    <string name="notif_installed">%1$s instalada ✓</string>
+    <string name="notif_failed">No se pudo instalar %1$s</string>
+    <string name="notif_updates_title">Actualizaciones disponibles: %1$d</string>
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="settings_update_alerts">Avisarme cuando mis apps tengan actualizaciones</string>
 </resources>

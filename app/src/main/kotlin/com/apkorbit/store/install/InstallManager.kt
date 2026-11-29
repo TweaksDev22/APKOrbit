@@ -19,6 +19,8 @@ class InstallManager(
     private val downloader: Downloader,
     private val installer: AppInstaller,
     private val installed: InstalledApps,
+    private val notifier: com.apkorbit.store.notify.Notifier,
+    private val events: com.apkorbit.store.data.device.PackageEvents,
 ) {
     private val _states = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val states: StateFlow<Map<String, InstallState>> = _states.asStateFlow()
@@ -27,10 +29,11 @@ class InstallManager(
 
     fun stateOf(packageName: String): InstallState = _states.value[packageName] ?: InstallState.Idle
 
-    fun install(packageName: String, versionCode: Long, offerType: Int) {
+    fun install(packageName: String, versionCode: Long, offerType: Int, label: String = packageName) {
         if (jobs[packageName]?.isActive == true) return
         jobs[packageName] = scope.launch {
             set(packageName, InstallState.Resolving)
+            notifier.progress(packageName, label, null, installing = false)
             try {
                 val files = store.resolveFiles(
                     packageName = packageName,
@@ -51,34 +54,48 @@ class InstallManager(
                     speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3 // smoothed
                     lastTime = now
                     lastBytes = done
-                    set(
-                        packageName,
-                        InstallState.Downloading(if (total > 0) done.toFloat() / total else null, done, total, speed.toLong()),
-                    )
+                    val fraction = if (total > 0) done.toFloat() / total else null
+                    set(packageName, InstallState.Downloading(fraction, done, total, speed.toLong()))
+                    notifier.progress(packageName, label, fraction, installing = false)
                 }
                 set(packageName, InstallState.Installing)
-                when (val result = installer.install(packageName, local)) {
+                notifier.progress(packageName, label, null, installing = true)
+                val result = installer.install(packageName, local)
+                // Trust the device over the callback: if the new version is there, it worked.
+                val landed = (installed.versionCode(packageName) ?: -1) >= versionCode
+                when (if (landed) AppInstaller.Result.Success else result) {
                     AppInstaller.Result.Success -> {
                         installed.markStoreApp(packageName)
                         downloader.clear(packageName)
                         set(packageName, InstallState.Installed)
+                        notifier.installed(packageName, label)
+                        events.poke()
                     }
-                    is AppInstaller.Result.Failure -> set(packageName, InstallState.Failed(result.message))
+                    is AppInstaller.Result.Failure -> {
+                        val reason = (result as? AppInstaller.Result.Failure)?.message ?: ""
+                        set(packageName, InstallState.Failed(reason))
+                        notifier.failed(packageName, label, reason)
+                    }
                 }
             } catch (e: StoreError.NotPurchased) {
+                notifier.cancel(packageName)
                 set(packageName, InstallState.Failed(e.message.orEmpty(), needsPurchase = true))
             } catch (e: StoreError.NeedsAccount) {
+                notifier.cancel(packageName)
                 set(packageName, InstallState.Failed(e.message.orEmpty(), needsAccount = true))
             } catch (e: kotlinx.coroutines.CancellationException) {
+                notifier.cancel(packageName)
                 set(packageName, InstallState.Idle)
                 throw e
             } catch (e: Exception) {
                 set(packageName, InstallState.Failed(e.message ?: e.toString()))
+                notifier.failed(packageName, label, e.message ?: e.toString())
             }
         }
     }
 
     fun cancel(packageName: String) {
+        notifier.cancel(packageName)
         jobs.remove(packageName)?.cancel()
         set(packageName, InstallState.Idle)
     }

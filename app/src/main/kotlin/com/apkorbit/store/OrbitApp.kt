@@ -10,6 +10,9 @@ import com.apkorbit.store.install.AppInstaller
 import com.apkorbit.store.install.Downloader
 import com.apkorbit.store.install.InstallManager
 import com.apkorbit.store.microg.MicrogAccounts
+import com.apkorbit.store.data.device.PackageEvents
+import com.apkorbit.store.notify.Notifier
+import com.apkorbit.store.notify.UpdateCheckWorker
 import com.apkorbit.store.ui.theme.ThemeState
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -19,7 +22,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-class OrbitApp : Application() {
+class OrbitApp : Application(), androidx.work.Configuration.Provider {
+
+    /** Lets WorkManager start on demand, wherever it is first used. */
+    override val workManagerConfiguration: androidx.work.Configuration
+        get() = androidx.work.Configuration.Builder().build()
+
 
     lateinit var graph: AppGraph
         private set
@@ -32,6 +40,7 @@ class OrbitApp : Application() {
         super.onCreate()
         graph = AppGraph(this)
         ThemeState.choice = graph.settings.theme
+        UpdateCheckWorker.schedule(this, graph.settings.updateAlerts)
         graph.refreshActiveAccount()
     }
 }
@@ -49,6 +58,8 @@ class AppGraph(app: Application) {
     val accounts = AccountStore(app)
     val microg = MicrogAccounts(app)
     val installedApps = InstalledApps(app)
+    val packageEvents = PackageEvents(app)
+    val notifier = Notifier(app)
     // Play metadata (titles, descriptions) in the app's language.
     val store = PlayStoreRepository(http, accounts, locale = { settings.language.locale })
     val purchases = PurchaseBridge(app)
@@ -58,6 +69,8 @@ class AppGraph(app: Application) {
         downloader = Downloader(http, File(app.cacheDir, "downloads")),
         installer = AppInstaller(app),
         installed = installedApps,
+        notifier = notifier,
+        events = packageEvents,
     )
 
     /**

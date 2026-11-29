@@ -95,4 +95,18 @@
     <string name="error_not_found">Uygulama bulunamadı</string>
     <string name="error_not_purchased">Bu uygulamayı bu hesapla satın almadınız</string>
     <string name="error_generic">Bir hata oluştu: %1$s</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="settings_theme">Tema</string>
+    <string name="account_settings">Ayarlar</string>
+    <string name="tab_device">Cihazda</string>
+    <string name="device_none">Yüklü uygulama bulunamadı</string>
+    <string name="notif_channel_downloads">İndirmeler ve yüklemeler</string>
+    <string name="notif_channel_updates">Uygulama güncellemeleri</string>
+    <string name="notif_downloading">%1$s indiriliyor</string>
+    <string name="notif_installing">%1$s yükleniyor</string>
+    <string name="notif_installed">%1$s yüklendi ✓</string>
+    <string name="notif_failed">%1$s yüklenemedi</string>
+    <string name="notif_updates_title">Mevcut güncellemeler: %1$d</string>
+    <string name="settings_notifications">Bildirimler</string>
+    <string name="settings_update_alerts">Uygulamalarımda güncelleme olduğunda bildir</string>
 </resources>

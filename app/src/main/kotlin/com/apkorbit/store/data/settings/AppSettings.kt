@@ -30,6 +30,15 @@ class AppSettings(context: Context) {
         get() = runCatching { ThemeChoice.valueOf(prefs.getString(KEY_THEME, null)!!) }.getOrDefault(ThemeChoice.ORBIT)
         set(value) = prefs.edit { putString(KEY_THEME, value.name) }
 
+    var updateAlerts: Boolean
+        get() = prefs.getBoolean(KEY_UPDATE_ALERTS, true)
+        set(value) = prefs.edit { putBoolean(KEY_UPDATE_ALERTS, value) }
+
+    /** True once we asked for the notification permission, so we ask only once. */
+    var askedNotifications: Boolean
+        get() = prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)
+        set(value) = prefs.edit { putBoolean(KEY_ASKED_NOTIFICATIONS, value) }
+
     var language: AppLanguage
         get() = AppLanguage.fromTag(prefs.getString(KEY_LANGUAGE, null))
         set(value) = prefs.edit(commit = true) { putString(KEY_LANGUAGE, value.tag) }
@@ -38,6 +47,8 @@ class AppSettings(context: Context) {
         private const val FILE = "settings"
         private const val KEY_THEME = "theme"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_UPDATE_ALERTS = "update_alerts"
+        private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
 
         /** Wraps [base] so resources, text direction and formatting follow the chosen language. */
         fun localized(base: Context): Context {

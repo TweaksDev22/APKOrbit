@@ -49,10 +49,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATES, false) == true) {
+            deepLinks.trySend(com.apkorbit.store.ui.Routes.UPDATES_LINK)
+            return
+        }
         packageFrom(intent?.data)?.let { deepLinks.trySend(it) }
     }
 
     companion object {
+        const val EXTRA_OPEN_UPDATES = "com.apkorbit.store.extra.OPEN_UPDATES"
+
         /** market://details?id=pkg and https://play.google.com/store/apps/details?id=pkg */
         fun packageFrom(uri: Uri?): String? {
             uri ?: return null

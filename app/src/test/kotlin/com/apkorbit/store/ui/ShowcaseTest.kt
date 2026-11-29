@@ -99,7 +99,7 @@ class ShowcaseTest {
                 OrbitTheme { OrbitBackground { AccountScreen(onAddAccount = {}, contentPadding = PaddingValues()) } }
             }
         }
-        listOf(ThemeChoice.ORBIT, ThemeChoice.DAYLIGHT).forEach {
+        listOf(ThemeChoice.DARK, ThemeChoice.ORBIT).forEach {
             compose.runOnUiThread { ThemeState.choice = it }
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             compose.mainClock.advanceTimeBy(500)

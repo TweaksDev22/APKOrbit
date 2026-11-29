@@ -95,4 +95,18 @@
     <string name="error_not_found">Appli introuvable</string>
     <string name="error_not_purchased">Vous n\'avez pas acheté cette appli avec ce compte</string>
     <string name="error_generic">Une erreur est survenue : %1$s</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="settings_theme">Thème</string>
+    <string name="account_settings">Réglages</string>
+    <string name="tab_device">Sur l\'appareil</string>
+    <string name="device_none">Aucune appli installée trouvée</string>
+    <string name="notif_channel_downloads">Téléchargements et installations</string>
+    <string name="notif_channel_updates">Mises à jour des applis</string>
+    <string name="notif_downloading">Téléchargement de %1$s</string>
+    <string name="notif_installing">Installation de %1$s</string>
+    <string name="notif_installed">%1$s installée ✓</string>
+    <string name="notif_failed">Impossible d\'installer %1$s</string>
+    <string name="notif_updates_title">Mises à jour disponibles : %1$d</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_update_alerts">Me prévenir quand mes applis ont des mises à jour</string>
 </resources>

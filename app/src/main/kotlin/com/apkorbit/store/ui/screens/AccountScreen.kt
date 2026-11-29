@@ -44,6 +44,11 @@ import com.apkorbit.store.ui.theme.ThemeChoice
 import com.apkorbit.store.ui.theme.ThemeState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.apkorbit.store.data.play.StoredAccount
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.theme.OrbitColors
@@ -92,20 +97,66 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
         }
         ActionRow(Icons.Rounded.Add, stringResource(R.string.account_add), onAddAccount)
 
-        SectionTitle(stringResource(R.string.account_appearance))
-        ThemePicker(selected = ThemeState.choice) { choice ->
-            ThemeState.choice = choice
-            g.settings.theme = choice
+        SectionTitle(stringResource(R.string.account_settings))
+        var sheet by remember { mutableStateOf<Sheet?>(null) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SettingButton(
+                icon = Icons.Rounded.Palette,
+                title = stringResource(R.string.settings_theme),
+                value = stringResource(themeName(ThemeState.choice)),
+                modifier = Modifier.weight(1f),
+            ) { sheet = Sheet.THEME }
+            SettingButton(
+                icon = Icons.Rounded.Translate,
+                title = stringResource(R.string.account_language),
+                value = g.settings.language.nativeName,
+                modifier = Modifier.weight(1f),
+            ) { sheet = Sheet.LANGUAGE }
+        }
+        Spacer(Modifier.height(12.dp))
+        var alerts by remember { mutableStateOf(g.settings.updateAlerts) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)
+                .clickable { alerts = !alerts; g.settings.updateAlerts = alerts; com.apkorbit.store.notify.UpdateCheckWorker.schedule(activity ?: return@clickable, alerts) }
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.NotificationsActive, null, tint = OrbitColors.Teal)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_update_alerts), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            }
+            androidx.compose.material3.Switch(
+                checked = alerts,
+                onCheckedChange = { alerts = it; g.settings.updateAlerts = it; activity?.let { a -> com.apkorbit.store.notify.UpdateCheckWorker.schedule(a, it) } },
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedThumbColor = OrbitColors.OnAccent, checkedTrackColor = OrbitColors.Blue,
+                    uncheckedThumbColor = OrbitColors.TextDim, uncheckedTrackColor = androidx.compose.ui.graphics.Color.Transparent,
+                    uncheckedBorderColor = OrbitColors.Stroke,
+                ),
+            )
         }
 
-        SectionTitle(stringResource(R.string.account_language))
-        AppLanguage.entries.forEach { language ->
-            LanguageRow(language, selected = g.settings.language == language) {
-                if (g.settings.language != language) {
-                    g.settings.language = language
-                    activity?.recreate()
+        when (sheet) {
+            Sheet.THEME -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.settings_theme)) {
+                ThemePicker(selected = ThemeState.choice) { choice ->
+                    ThemeState.choice = choice
+                    g.settings.theme = choice
                 }
             }
+            Sheet.LANGUAGE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.account_language)) {
+                AppLanguage.entries.forEach { language ->
+                    LanguageRow(language, selected = g.settings.language == language) {
+                        sheet = null
+                        if (g.settings.language != language) {
+                            g.settings.language = language
+                            activity?.recreate()
+                        }
+                    }
+                }
+            }
+            null -> Unit
         }
 
         SectionTitle(stringResource(R.string.account_payments))
@@ -119,15 +170,56 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
     }
 }
 
+private enum class Sheet { THEME, LANGUAGE }
+
+private fun themeName(choice: ThemeChoice) = when (choice) {
+    ThemeChoice.ORBIT -> R.string.theme_orbit
+    ThemeChoice.DARK -> R.string.theme_dark
+    ThemeChoice.AURORA -> R.string.theme_aurora
+    ThemeChoice.OCEAN -> R.string.theme_ocean
+    ThemeChoice.SUNSET -> R.string.theme_sunset
+    ThemeChoice.DAYLIGHT -> R.string.theme_daylight
+}
+
+/** A glass tile showing a setting's current value; tapping opens its picker. */
+@Composable
+private fun SettingButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(modifier.glass(MaterialTheme.shapes.large, strong = true).clickable(onClick = onClick).padding(16.dp)) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(OrbitColors.Accent), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = OrbitColors.OnAccent, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(title, style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A bottom sheet styled as frosted glass over the theme's backdrop. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun GlassSheet(onDismiss: () -> Unit, title: String, content: @Composable () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = OrbitColors.Deep,
+        contentColor = OrbitColors.Text,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f),
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle(color = OrbitColors.Stroke) },
+    ) {
+        Column(Modifier.fillMaxWidth().background(com.apkorbit.store.ui.theme.Glass.Fill).padding(bottom = 32.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
+            content()
+        }
+    }
+}
+
 @Composable
 private fun ThemePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
-    val names = mapOf(
-        ThemeChoice.ORBIT to R.string.theme_orbit,
-        ThemeChoice.AURORA to R.string.theme_aurora,
-        ThemeChoice.OCEAN to R.string.theme_ocean,
-        ThemeChoice.SUNSET to R.string.theme_sunset,
-        ThemeChoice.DAYLIGHT to R.string.theme_daylight,
-    )
     androidx.compose.foundation.lazy.LazyRow(
         state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, selected.ordinal - 1)),
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -173,7 +265,7 @@ private fun ThemePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) 
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(stringResource(names.getValue(choice)), style = MaterialTheme.typography.labelMedium,
+                Text(stringResource(themeName(choice)), style = MaterialTheme.typography.labelMedium,
                     color = if (isSelected) OrbitColors.Text else OrbitColors.TextDim)
             }
         }

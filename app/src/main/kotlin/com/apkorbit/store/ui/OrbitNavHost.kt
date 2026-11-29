@@ -73,6 +73,8 @@ object Routes {
     const val MY_APPS = "my_apps"
     const val ACCOUNT = "account"
     const val DETAILS = "app/{pkg}"
+    /** Not a route: sent through deep links by the "updates available" notification. */
+    const val UPDATES_LINK = "__updates__"
     fun details(pkg: String) = "app/$pkg"
 }
 
@@ -95,6 +97,17 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
     val route = entry?.destination?.route
     val active by g.accounts.active.collectAsState()
 
+    // Ask once for notifications (Android 13+), after the user is signed in.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { }
+    LaunchedEffect(active != null) {
+        if (active != null && android.os.Build.VERSION.SDK_INT >= 33 && !g.settings.askedNotifications) {
+            g.settings.askedNotifications = true
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // Always signed in: losing the active account (removed, or microG revoked it) goes back to sign-in.
     LaunchedEffect(active == null) {
         val current = nav.currentDestination?.route ?: return@LaunchedEffect
@@ -106,7 +119,14 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
     val barSpace = PaddingValues(bottom = 96.dp)
 
     LaunchedEffect(Unit) {
-        deepLinks.collect { if (g.accounts.active.value != null) nav.navigate(Routes.details(it)) }
+        deepLinks.collect { link ->
+            if (g.accounts.active.value == null) return@collect
+            if (link == Routes.UPDATES_LINK) {
+                nav.navigate(Routes.MY_APPS) { popUpTo(Routes.DISCOVER); launchSingleTop = true }
+            } else {
+                nav.navigate(Routes.details(link))
+            }
+        }
     }
 
     OrbitBackground {

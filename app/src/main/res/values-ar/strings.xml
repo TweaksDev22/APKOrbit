@@ -112,4 +112,18 @@
     <string name="error_not_found">التطبيق غير موجود</string>
     <string name="error_not_purchased">لم تشترِ هذا التطبيق بهذا الحساب</string>
     <string name="error_generic">حدث خطأ: %1$s</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_theme">السمة</string>
+    <string name="account_settings">الإعدادات</string>
+    <string name="tab_device">على الجهاز</string>
+    <string name="device_none">لم يُعثر على تطبيقات مثبّتة</string>
+    <string name="notif_channel_downloads">التنزيلات والتثبيت</string>
+    <string name="notif_channel_updates">تحديثات التطبيقات</string>
+    <string name="notif_downloading">جارٍ تنزيل %1$s</string>
+    <string name="notif_installing">جارٍ تثبيت %1$s</string>
+    <string name="notif_installed">تم تثبيت %1$s ✓</string>
+    <string name="notif_failed">فشل تثبيت %1$s</string>
+    <string name="notif_updates_title">تحديثات متاحة: %1$d</string>
+    <string name="settings_notifications">الإشعارات</string>
+    <string name="settings_update_alerts">نبّهني عند توفر تحديثات لتطبيقاتي</string>
 </resources>

@@ -8,8 +8,12 @@ import com.apkorbit.store.data.play.InstalledPackage
 import java.security.MessageDigest
 
 /**
- * The apps that belong to the store: only those installed through APKOrbit are listed and checked
- * for updates; the rest of the device is none of the store's business.
+ * What is installed on the device. [deviceApps] are the user's apps (checked for updates);
+ * [storeApps] are the ones that came through APKOrbit.
+ *
+ * Two sources are merged, because some Android environments (like 卓易通) hide part of
+ * getInstalledPackages: the full package list, and every app with a launcher icon (always
+ * visible thanks to the <queries> entry in the manifest).
  */
 class InstalledApps(private val context: Context) {
 
@@ -21,32 +25,66 @@ class InstalledApps(private val context: Context) {
         record.edit().putStringSet(KEY, set).apply()
     }
 
-    private fun isStoreApp(packageName: String): Boolean {
+    fun isStoreApp(packageName: String): Boolean {
         if (packageName in record.getStringSet(KEY, emptySet())!!) return true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        val source = runCatching { pm.getInstallSourceInfo(packageName) }.getOrNull() ?: return false
-        return source.initiatingPackageName == context.packageName || source.installingPackageName == context.packageName
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val source = runCatching { pm.getInstallSourceInfo(packageName) }.getOrNull()
+            if (source?.initiatingPackageName == context.packageName || source?.installingPackageName == context.packageName) return true
+        } else {
+            @Suppress("DEPRECATION")
+            if (runCatching { pm.getInstallerPackageName(packageName) }.getOrNull() == context.packageName) return true
+        }
+        return false
     }
 
     data class LocalApp(val packageName: String, val label: String, val versionName: String, val versionCode: Long)
 
     private val pm: PackageManager get() = context.packageManager
 
-    /** Apps installed through APKOrbit that are still on the device. */
-    fun list(): List<LocalApp> = installedPackages()
-        .filter { it.applicationInfo != null && it.packageName != context.packageName }
-        .filter { isStoreApp(it.packageName) }
-        .map { info ->
-            LocalApp(
-                packageName = info.packageName,
-                label = info.applicationInfo!!.loadLabel(pm).toString(),
-                versionName = info.versionName.orEmpty(),
-                versionCode = info.longVersionCodeCompat(),
-            )
+    /** The user's apps: installed or updated by the user, plus anything with a launcher icon that is not a stock system app. */
+    fun deviceApps(): List<LocalApp> {
+        val packages = installedPackages().associateBy { it.packageName }.toMutableMap()
+        launcherPackages().forEach { name ->
+            if (name !in packages) packageInfo(name)?.let { packages[name] = it }
         }
-        .sortedBy { it.label.lowercase() }
+        val all = packages.values.filter { it.applicationInfo != null && it.packageName != context.packageName }
+        val user = all.filter { it.isUserApp() }
+        // Some containers flag every app as "system"; then fall back to whatever has a launcher icon.
+        val chosen = user.ifEmpty { all.filter { it.packageName in launcherPackages() } }
+        return chosen.map { it.toLocal() }.sortedBy { it.label.lowercase() }
+    }
 
-    fun forUpdateCheck(): List<InstalledPackage> = list().map { InstalledPackage(it.packageName, it.versionCode) }
+    /** Apps that came through APKOrbit and are still installed. */
+    fun storeApps(): List<LocalApp> = deviceApps().filter { isStoreApp(it.packageName) }
+
+    fun forUpdateCheck(): List<InstalledPackage> = deviceApps().map { InstalledPackage(it.packageName, it.versionCode) }
+
+    private fun PackageInfo.isUserApp(): Boolean {
+        val flags = applicationInfo!!.flags
+        return flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 ||
+            flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0 ||
+            isStoreApp(packageName)
+    }
+
+    private fun PackageInfo.toLocal() = LocalApp(
+        packageName = packageName,
+        label = applicationInfo!!.loadLabel(pm).toString(),
+        versionName = versionName.orEmpty(),
+        versionCode = longVersionCodeCompat(),
+    )
+
+    private fun launcherPackages(): Set<String> {
+        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, 0)
+        }
+        return list.mapNotNull { it.activityInfo?.packageName }.toSet()
+    }
+
+    private fun packageInfo(name: String): PackageInfo? = runCatching { pm.getPackageInfo(name, 0) }.getOrNull()
 
     fun versionCode(packageName: String): Long? = runCatching {
         pm.getPackageInfo(packageName, 0).longVersionCodeCompat()
