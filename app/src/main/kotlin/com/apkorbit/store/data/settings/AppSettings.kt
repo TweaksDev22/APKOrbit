@@ -27,6 +27,7 @@ enum class AppLanguage(val tag: String, val nativeName: String) {
 
 /** User preferences: theme and language. Arabic and the night theme are the defaults. */
 class AppSettings(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     var theme: ThemeChoice
@@ -64,6 +65,21 @@ class AppSettings(context: Context) {
     var language: AppLanguage
         get() = AppLanguage.fromTag(prefs.getString(KEY_LANGUAGE, null))
         set(value) = prefs.edit(commit = true) { putString(KEY_LANGUAGE, value.tag) }
+
+    /**
+     * The locale Google Play is asked in: the app's language with the device's real country, so
+     * titles and lists come in the chosen language for the right regional store. Without a
+     * country Google guesses the region from the connection and mixes languages.
+     */
+    fun playLocale(): Locale = Locale(language.tag, deviceCountry())
+
+    private fun deviceCountry(): String {
+        // The system configuration, not ours: we override the app's locale but not the region.
+        val system = android.content.res.Resources.getSystem().configuration.locales[0].country
+        if (system.isNotBlank()) return system.uppercase(Locale.ROOT)
+        val tm = appContext.getSystemService(android.telephony.TelephonyManager::class.java)
+        return (tm?.networkCountryIso?.ifBlank { null } ?: tm?.simCountryIso).orEmpty().uppercase(Locale.ROOT).ifBlank { "US" }
+    }
 
     companion object {
         private const val FILE = "settings"

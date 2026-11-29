@@ -63,7 +63,7 @@ class AppGraph(app: Application) {
     val local = com.apkorbit.store.data.local.LocalStore(app)
     val notifier = Notifier(app)
     // Play metadata (titles, descriptions) in the app's language.
-    val store = PlayStoreRepository(http, accounts, locale = { settings.language.locale })
+    val store = PlayStoreRepository(http, accounts, locale = { settings.playLocale() })
     val purchases = PurchaseBridge(app)
     val wishlist = com.apkorbit.store.data.play.WishlistStore(store)
     val backup = com.apkorbit.store.system.ApkBackup(app)

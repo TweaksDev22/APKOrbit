@@ -157,6 +157,10 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHis
                         sheet = null
                         if (g.settings.language != language) {
                             g.settings.language = language
+                            // Re-mint the Play session in the new language, silently, via microG.
+                            g.refreshActiveAccount()
+                            // Drop screens' cached lists so everything reloads in the new language.
+                            (activity as? androidx.activity.ComponentActivity)?.viewModelStore?.clear()
                             activity?.recreate()
                         }
                     }

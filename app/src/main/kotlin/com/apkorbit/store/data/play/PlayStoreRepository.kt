@@ -42,10 +42,13 @@ class PlayStoreRepository(
 ) {
     private val engine = OkHttpEngine(http)
 
+    // The device lane must ask in the signed-in session's own locale: gplayapi only uses an
+    // account session whose locale matches, and would otherwise fall back to anonymous. After a
+    // language change [refresh] re-mints the session in the new locale.
     private val sessions = DefaultPlaySessions(
         engine = engine,
         device = { device },
-        locale = locale,
+        locale = { accounts.currentSession()?.locale ?: locale() },
         authenticated = AuthSessionSource { accounts.currentSession() },
     )
 
@@ -277,11 +280,13 @@ class PlayStoreRepository(
     suspend fun refresh(account: StoredAccount, freshToken: suspend () -> String?): Boolean =
         withContext(Dispatchers.IO) {
             try {
-                if (sessionFactory.validate(account.session, expectedDevice = device)) return@withContext true
+                val sameLocale = account.session.locale == locale()
+                if (sameLocale && sessionFactory.validate(account.session, expectedDevice = device)) return@withContext true
                 val session = if (account.aasToken != null) {
                     mint(account.email, account.aasToken, TokenType.AAS)
                 } else {
-                    mint(account.email, freshToken() ?: return@withContext false, TokenType.AUTH)
+                    // Only a language change and microG cannot answer silently: keep the old session.
+                    mint(account.email, freshToken() ?: return@withContext !sameLocale, TokenType.AUTH)
                 }
                 accounts.replaceSession(account.email, session)
                 true
