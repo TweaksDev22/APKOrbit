@@ -130,7 +130,7 @@
     <string name="settings_auto_update_body">يحدّث تطبيقاتك بنفسه في الخلفية</string>
     <string name="settings_wifi_only">عبر الواي فاي فقط</string>
     <string name="settings_themed_icon">أيقونة بلون السمة</string>
-    <string name="settings_themed_icon_body">تتغيّر ألوان أيقونة التطبيق على الشاشة الرئيسية مع السمة</string>
+    <string name="settings_themed_icon_body">تتغيّر ألوان أيقونة التطبيق مع السمة، عند خروجك من التطبيق</string>
     <string name="notif_confirm">اضغط لتأكيد تثبيت %1$s</string>
     <string name="notif_confirm_body">يطلب أندرويد موافقتك على التحديث</string>
     <string name="notif_price_drop">انخفض سعر %1$s إلى %2$s</string>

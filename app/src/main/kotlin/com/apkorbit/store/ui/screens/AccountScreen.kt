@@ -233,13 +233,13 @@ fun SettingsScreen(onBack: () -> Unit) {
             ThemePicker(selected = ThemeState.choice) { choice ->
                 ThemeState.choice = choice
                 g.settings.theme = choice
-                if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.apply(activity, choice)
+                if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.request(activity, choice)
             }
             var themedIcon by remember { mutableStateOf(g.settings.themedIcon) }
             ToggleRow(Icons.Rounded.Palette, stringResource(R.string.settings_themed_icon), stringResource(R.string.settings_themed_icon_body), themedIcon) {
                 themedIcon = it
                 g.settings.themedIcon = it
-                activity?.let { a -> com.apkorbit.store.system.IconSwitcher.apply(a, if (it) ThemeState.choice else ThemeChoice.ORBIT) }
+                activity?.let { a -> com.apkorbit.store.system.IconSwitcher.request(a, if (it) ThemeState.choice else ThemeChoice.ORBIT) }
             }
         }
         Sheet.LANGUAGE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.account_language)) {

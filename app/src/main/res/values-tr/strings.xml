@@ -113,7 +113,7 @@
     <string name="settings_auto_update_body">Uygulamalarınızı arka planda kendisi günceller</string>
     <string name="settings_wifi_only">Yalnızca Wi-Fi\'da</string>
     <string name="settings_themed_icon">Simge temaya uysun</string>
-    <string name="settings_themed_icon_body">Ana ekran simgesinin renkleri temayla değişir</string>
+    <string name="settings_themed_icon_body">Simge, uygulamadan çıktığınızda temanın renklerini alır</string>
     <string name="notif_confirm">%1$s yüklemesini onaylamak için dokunun</string>
     <string name="notif_confirm_body">Android bu güncelleme için onayınızı istiyor</string>
     <string name="notif_price_drop">%1$s fiyatı %2$s oldu</string>

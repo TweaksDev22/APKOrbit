@@ -113,7 +113,7 @@
     <string name="settings_auto_update_body">Actualiza tus apps solo en segundo plano</string>
     <string name="settings_wifi_only">Solo con Wi-Fi</string>
     <string name="settings_themed_icon">Icono a juego con el tema</string>
-    <string name="settings_themed_icon_body">El icono de la pantalla de inicio cambia de color con el tema</string>
+    <string name="settings_themed_icon_body">El icono toma los colores del tema al salir de la app</string>
     <string name="notif_confirm">Toca para confirmar la instalación de %1$s</string>
     <string name="notif_confirm_body">Android necesita tu permiso para esta actualización</string>
     <string name="notif_price_drop">%1$s bajó a %2$s</string>

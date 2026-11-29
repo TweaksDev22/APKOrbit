@@ -323,7 +323,7 @@ class InstallManager(
 
     /** Uninstalls through Android's own confirmation; returns true when the app is gone. */
     suspend fun uninstall(packageName: String): Boolean {
-        val removed = installer.uninstall(packageName) is AppInstaller.Result.Success
+        val removed = runCatching { installer.uninstall(packageName) }.getOrNull() is AppInstaller.Result.Success
         if (removed) {
             rollback.delete(packageName)
             set(packageName, InstallState.Idle)

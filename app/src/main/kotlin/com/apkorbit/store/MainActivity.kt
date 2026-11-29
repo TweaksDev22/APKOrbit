@@ -43,6 +43,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Switch the launcher icon only when the user leaves APKOrbit on purpose (Home, Recents,
+    // or Back out of the app), never while it opens another screen itself (settings, share
+    // sheet, microG): switching then can make the system close the app mid-task.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        com.apkorbit.store.system.IconSwitcher.applyPending(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isFinishing) com.apkorbit.store.system.IconSwitcher.applyPending(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)

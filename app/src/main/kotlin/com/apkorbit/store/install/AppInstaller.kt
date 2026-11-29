@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Installs one APK or a set of split APKs in a single PackageInstaller session. The system
@@ -19,7 +20,8 @@ class AppInstaller(private val context: Context) {
 
     sealed interface Result {
         data object Success : Result
-        data class Failure(val message: String) : Result
+        /** [aborted]: the user said no in Android's dialog. */
+        data class Failure(val message: String, val aborted: Boolean = false) : Result
     }
 
     suspend fun install(packageName: String, apks: List<File>): Result = withContext(Dispatchers.IO) {
@@ -60,16 +62,53 @@ class AppInstaller(private val context: Context) {
     }
 
     /** Asks the system to uninstall [packageName] (it shows its own confirmation). */
-    suspend fun uninstall(packageName: String): Result = withContext(Dispatchers.Main) {
+    /**
+     * Uninstalls [packageName] with Android's own confirmation. Tries PackageInstaller first; if
+     * the system refuses it (some builds and containers do), falls back to Android's standard
+     * uninstall screen and waits for the app to disappear. Never throws.
+     */
+    suspend fun uninstall(packageName: String): Result {
+        val first = runCatching { withTimeoutOrNull(120_000) { uninstallWithInstaller(packageName) } }.getOrNull()
+        if (first is Result.Success || !isInstalled(packageName)) return Result.Success
+        if (first is Result.Failure && first.aborted) return first
+        return uninstallWithSystemScreen(packageName)
+    }
+
+    private suspend fun uninstallWithInstaller(packageName: String): Result = withContext(Dispatchers.Main) {
         val id = -(packageName.hashCode() and 0x7fffffff) - 1
         val result = CompletableDeferred<Result>()
         pending[id] = result
-        val intent = Intent(context, InstallResultReceiver::class.java).putExtra(EXTRA_SESSION, id)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        context.packageManager.packageInstaller.uninstall(packageName, PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
-        result.await()
+        try {
+            val intent = Intent(context, InstallResultReceiver::class.java).putExtra(EXTRA_SESSION, id)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            context.packageManager.packageInstaller.uninstall(packageName, PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
+            result.await()
+        } finally {
+            pending.remove(id)
+        }
     }
+
+    /** The classic "Do you want to uninstall this app?" screen; done when the package is gone. */
+    private suspend fun uninstallWithSystemScreen(packageName: String): Result {
+        val opened = runCatching {
+            @Suppress("DEPRECATION")
+            context.startActivity(
+                Intent(Intent.ACTION_UNINSTALL_PACKAGE, android.net.Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.recoverCatching {
+            context.startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        if (opened.isFailure) return Result.Failure(opened.exceptionOrNull()?.message ?: "uninstall unavailable")
+        val gone = withTimeoutOrNull(180_000) {
+            while (isInstalled(packageName)) kotlinx.coroutines.delay(600)
+            true
+        }
+        return if (gone == true) Result.Success else Result.Failure("cancelled", aborted = true)
+    }
+
+    private fun isInstalled(packageName: String) = runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
 
     private fun params(packageName: String, linkToPlayStore: Boolean) =
         PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -117,7 +156,9 @@ class InstallResultReceiver : BroadcastReceiver() {
                 AppInstaller.pending.remove(sessionId)?.complete(AppInstaller.Result.Success)
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
-                AppInstaller.pending.remove(sessionId)?.complete(AppInstaller.Result.Failure(message))
+                AppInstaller.pending.remove(sessionId)?.complete(
+                    AppInstaller.Result.Failure(message, aborted = status == PackageInstaller.STATUS_FAILURE_ABORTED),
+                )
             }
         }
     }

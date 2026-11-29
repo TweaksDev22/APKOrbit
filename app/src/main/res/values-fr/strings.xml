@@ -113,7 +113,7 @@
     <string name="settings_auto_update_body">Met à jour vos applis tout seul en arrière-plan</string>
     <string name="settings_wifi_only">Uniquement en Wi-Fi</string>
     <string name="settings_themed_icon">Icône assortie au thème</string>
-    <string name="settings_themed_icon_body">L\'icône de l\'écran d\'accueil change de couleur avec le thème</string>
+    <string name="settings_themed_icon_body">L\'icône prend les couleurs du thème quand vous quittez l\'appli</string>
     <string name="notif_confirm">Touchez pour confirmer l\'installation de %1$s</string>
     <string name="notif_confirm_body">Android a besoin de votre accord pour cette mise à jour</string>
     <string name="notif_price_drop">%1$s passe à %2$s</string>

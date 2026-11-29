@@ -11,6 +11,27 @@ import com.apkorbit.store.ui.theme.ThemeChoice
  */
 object IconSwitcher {
 
+    private const val PREFS = "icon"
+    private const val KEY_PENDING = "pending"
+
+    /**
+     * Asks for the theme's icon. It is switched only when the user leaves APKOrbit
+     * ([applyPending] from onStop): disabling the launcher entry that started the app while it is
+     * on screen makes some systems (EasyAbroad among them) close the app.
+     */
+    fun request(context: Context, theme: ThemeChoice) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PENDING, theme.name).apply()
+    }
+
+    /** Applies a requested icon change, if any. Call when the app goes to the background. */
+    fun applyPending(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val name = prefs.getString(KEY_PENDING, null) ?: return
+        prefs.edit().remove(KEY_PENDING).apply()
+        val theme = runCatching { ThemeChoice.valueOf(name) }.getOrNull() ?: return
+        if (current(context) != theme) runCatching { apply(context, theme) }
+    }
+
     fun alias(context: Context, theme: ThemeChoice) =
         ComponentName(context, "com.apkorbit.store.Launcher" + theme.name.lowercase().replaceFirstChar { it.uppercase() })
 

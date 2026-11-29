@@ -81,7 +81,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
                         ThemePickerPublic(ThemeState.choice) { choice ->
                             ThemeState.choice = choice
                             g.settings.theme = choice
-                            if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.apply(activity, choice)
+                            if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.request(activity, choice)
                         }
                     }
                     1 -> {
