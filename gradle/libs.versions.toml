@@ -1,6 +1,6 @@
 # Versions follow gplayapi 4.0.0's own toolchain (AGP 9 + Kotlin 2.3), so the library and the app agree.
 [versions]
-agp = "9.3.1"
+agp = "9.5.3"
 kotlin = "2.3.21"
 gplayapi = "4.0.0"
 composeBom = "2026.02.01"
