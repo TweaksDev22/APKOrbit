@@ -235,4 +235,8 @@
     <string name="country_auto">Otomatik (%1$s)</string>
     <string name="country_search">Ülke ara</string>
     <string name="country_note">Listeleri ve uygulamaları o ülkeye göre değiştirir. İndirme ve satın almalar Google hesabınızın ülkesine bağlı kalır; bazı uygulamalar inmeyebilir.</string>
+    <string name="details_uninstall">Kaldır</string>
+    <string name="backup_saving">Yedek kaydediliyor…</string>
+    <string name="backup_preparing_share">Paylaşım için hazırlanıyor…</string>
+    <string name="backup_no_space">Yeterli boş alan yok</string>
 </resources>

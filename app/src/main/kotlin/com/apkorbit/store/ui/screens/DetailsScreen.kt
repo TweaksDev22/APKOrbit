@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +69,7 @@ import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.GhostButton
 import com.apkorbit.store.ui.components.GlowButton
 import com.apkorbit.store.ui.components.Loading
+import com.apkorbit.store.ui.components.bouncyClick
 import com.apkorbit.store.ui.components.errorText
 import com.apkorbit.store.ui.components.OrbitProgressBar
 import com.apkorbit.store.ui.components.formatDuration
@@ -130,13 +132,22 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         viewModelScope.launch { privacy = load { app.store.privacy(packageName) } }
     }
 
-    fun backup(context: Context) = viewModelScope.launch {
-        message = runCatching { context.getString(R.string.backup_saved, app.backup.backup(packageName)) }
-            .getOrElse { context.getString(R.string.error_generic, it.message ?: "") }
-    }
+    // Backups and shares run in the app's scope (see BackupJobs), so leaving this page is fine.
+    val backups = app.backups.states
+    fun backup() = app.backups.backup(packageName)
+    fun shareApk() = app.backups.share(packageName)
 
-    fun shareApk(context: Context) = viewModelScope.launch {
-        runCatching { context.startActivity(app.backup.shareIntent(packageName)) }.onFailure { message = it.message }
+    var uninstalling by mutableStateOf(false)
+        private set
+
+    /** Asks Android to uninstall (it shows its own confirmation). */
+    fun uninstall() {
+        uninstalling = true
+        viewModelScope.launch {
+            app.installs.uninstall(packageName)
+            recheckInstalled()
+            uninstalling = false
+        }
     }
 
     fun refresh() {
@@ -300,9 +311,29 @@ private fun Details(
 
         // Backup and share, for apps on the device
         if (vm.installedVersion != null) {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GhostButton(stringResource(R.string.backup_save), { vm.backup(context) }, Modifier.weight(1f))
-                GhostButton(stringResource(R.string.backup_share), { vm.shareApk(context) }, Modifier.weight(1f))
+            val jobs by vm.backups.collectAsState()
+            when (val job = jobs[vm.packageName]) {
+                is com.apkorbit.store.system.BackupJobs.State.Working -> Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+                    OrbitProgressBar(
+                        job.progress.takeIf { it > 0f },
+                        stringResource(if (job.share) R.string.backup_preparing_share else R.string.backup_saving),
+                        null, null,
+                    )
+                }
+                else -> Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton(stringResource(R.string.backup_save), vm::backup, Modifier.weight(1f))
+                        GhostButton(stringResource(R.string.backup_share), vm::shareApk, Modifier.weight(1f))
+                    }
+                    when (job) {
+                        is com.apkorbit.store.system.BackupJobs.State.Done -> if (job.message.isNotBlank()) {
+                            Text(job.message, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Teal, modifier = Modifier.padding(top = 8.dp))
+                        }
+                        is com.apkorbit.store.system.BackupJobs.State.Failed ->
+                            Text(job.message, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Danger, modifier = Modifier.padding(top = 8.dp))
+                        else -> Unit
+                    }
+                }
             }
         }
 
@@ -476,12 +507,16 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
                 Spacer(Modifier.height(8.dp))
             }
             when {
-                !app.installable -> Text(stringResource(R.string.details_unavailable), color = OrbitColors.TextDim)
-                installed != null && app.versionCode > installed -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton(stringResource(R.string.details_open), onOpen, Modifier.weight(1f))
+                // Installed: Uninstall next to Update or Open, like Google Play.
+                installed != null && app.versionCode > installed && app.installable -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UninstallButton(vm, Modifier.weight(1f))
                     GlowButton(stringResource(R.string.details_update), { vm.install(app) }, Modifier.weight(1f))
                 }
-                installed != null -> GlowButton(stringResource(R.string.details_open), onOpen, Modifier.fillMaxWidth())
+                installed != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UninstallButton(vm, Modifier.weight(1f))
+                    GlowButton(stringResource(R.string.details_open), onOpen, Modifier.weight(1f))
+                }
+                !app.installable -> Text(stringResource(R.string.details_unavailable), color = OrbitColors.TextDim)
                 app.summary.isFree -> GlowButton(stringResource(R.string.details_install), { vm.install(app) }, Modifier.fillMaxWidth())
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Already bought on this account? Install works directly; otherwise Play answers "not purchased".
@@ -548,4 +583,17 @@ private fun String.stripHtml(): String =
 private fun share(context: Context, app: AppDetails) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${app.summary.name}\n${app.shareUrl}")
     context.startActivity(Intent.createChooser(send, null))
+}
+
+@Composable
+private fun UninstallButton(vm: DetailsViewModel, modifier: Modifier) {
+    Box(
+        modifier.clip(androidx.compose.foundation.shape.CircleShape)
+            .border(1.dp, OrbitColors.Danger.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape)
+            .then(Modifier.bouncyClick(enabled = !vm.uninstalling, onClick = vm::uninstall))
+            .padding(horizontal = 22.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(stringResource(R.string.details_uninstall), style = MaterialTheme.typography.labelLarge, color = OrbitColors.Danger)
+    }
 }

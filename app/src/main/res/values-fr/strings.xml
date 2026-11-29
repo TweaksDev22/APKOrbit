@@ -235,4 +235,8 @@
     <string name="country_auto">Automatique (%1$s)</string>
     <string name="country_search">Rechercher un pays</string>
     <string name="country_note">Change les listes et les applis affichées pour ce pays. Téléchargements et achats restent liés au pays de votre compte Google : certaines applis peuvent ne pas se télécharger.</string>
+    <string name="details_uninstall">Désinstaller</string>
+    <string name="backup_saving">Sauvegarde…</string>
+    <string name="backup_preparing_share">Préparation du fichier…</string>
+    <string name="backup_no_space">Espace insuffisant</string>
 </resources>

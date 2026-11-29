@@ -84,6 +84,7 @@ class AppGraph(app: Application) {
     val purchases = PurchaseBridge(app)
     val wishlist = com.apkorbit.store.data.play.WishlistStore(store)
     val backup = com.apkorbit.store.system.ApkBackup(app)
+    val backups = com.apkorbit.store.system.BackupJobs(app, scope, backup)
     val rollback = com.apkorbit.store.install.RollbackStore(app)
     val installs = InstallManager(
         context = app,

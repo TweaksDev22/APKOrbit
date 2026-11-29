@@ -183,6 +183,12 @@
             tools:node="merge" />
 
         <provider
+            android:name=".system.ApkShareProvider"
+            android:authorities="${applicationId}.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
             android:exported="false"

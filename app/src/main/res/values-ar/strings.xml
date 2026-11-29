@@ -252,4 +252,8 @@
     <string name="country_auto">تلقائي (%1$s)</string>
     <string name="country_search">ابحث عن دولة</string>
     <string name="country_note">يغيّر القوائم والتطبيقات المعروضة حسب البلد. التنزيل والشراء يبقيان مرتبطين ببلد حسابك في Google، فبعض التطبيقات قد لا تتوفر للتنزيل.</string>
+    <string name="details_uninstall">إزالة</string>
+    <string name="backup_saving">جارٍ حفظ النسخة الاحتياطية…</string>
+    <string name="backup_preparing_share">جارٍ تجهيز الملف للمشاركة…</string>
+    <string name="backup_no_space">لا توجد مساحة كافية على الجهاز</string>
 </resources>

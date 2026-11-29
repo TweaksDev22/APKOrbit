@@ -236,4 +236,8 @@
     <string name="country_auto">Automatic (%1$s)</string>
     <string name="country_search">Search a country</string>
     <string name="country_note">Changes the lists and apps shown for that country. Downloads and purchases stay tied to your Google account\'s country, so some apps may not download.</string>
+    <string name="details_uninstall">Uninstall</string>
+    <string name="backup_saving">Saving backup…</string>
+    <string name="backup_preparing_share">Preparing the file to share…</string>
+    <string name="backup_no_space">Not enough free space</string>
 </resources>

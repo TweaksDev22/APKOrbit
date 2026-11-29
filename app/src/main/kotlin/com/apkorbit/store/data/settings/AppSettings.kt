@@ -101,7 +101,7 @@ class AppSettings(context: Context) {
      * titles and lists come in the chosen language for the right regional store. Without a
      * country Google guesses the region from the connection and mixes languages.
      */
-    fun playLocale(): Locale = Locale(language.tag, storeCountry ?: deviceCountry())
+    fun playLocale(): Locale = Locale(language.tag, deviceCountry())
 
     /** The store's country chosen in Settings (ISO code), or null to follow the device. */
     var storeCountry: String?

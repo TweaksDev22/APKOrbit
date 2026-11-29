@@ -165,19 +165,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                 onCompact = { g.settings.compact = it; com.apkorbit.store.ui.theme.DisplayState.compact = it },
             )
 
-            // ---- Store
-            SectionTitle(stringResource(R.string.settings_section_store))
-            val country = g.settings.storeCountry
-            val countryCode = country ?: g.settings.deviceCountryCode()
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)) {
-                NavRow(
-                    Icons.Rounded.Public,
-                    stringResource(R.string.country_title),
-                    "${flag(countryCode)}  " + (if (country == null) stringResource(R.string.country_auto, java.util.Locale("", countryCode).displayCountry)
-                        else java.util.Locale("", country).displayCountry),
-                ) { sheet = Sheet.COUNTRY }
-            }
-
             // ---- Updates & downloads
             SectionTitle(stringResource(R.string.settings_section_updates))
             var auto by remember { mutableStateOf(g.settings.autoUpdate) }
@@ -262,18 +249,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Sheet.COUNTRY -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.country_title)) {
-            CountryPicker(g.settings.storeCountry, g.settings.deviceCountryCode()) { picked ->
-                sheet = null
-                if (picked != g.settings.storeCountry) {
-                    g.settings.storeCountry = picked
-                    // New region: fresh Play session and fresh lists, like a language change.
-                    g.refreshActiveAccount()
-                    (activity as? androidx.activity.ComponentActivity)?.viewModelStore?.clear()
-                    activity?.recreate()
-                }
-            }
-        }
         null -> Unit
     }
 }
@@ -300,59 +275,7 @@ private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
     }
 }
 
-private enum class Sheet { THEME, LANGUAGE, COUNTRY }
-
-/** 🇦🇪 from "AE". */
-private fun flag(code: String) = code.uppercase().filter { it in 'A'..'Z' }.take(2)
-    .map { Character.toChars(0x1F1E6 + (it - 'A')).concatToString() }.joinToString("")
-
-/** Every country, named in the app's language, with a search box; "Automatic" first. */
-@Composable
-private fun CountryPicker(selected: String?, deviceCountry: String, onPick: (String?) -> Unit) {
-    val locale = java.util.Locale.getDefault()
-    val all = remember(locale) {
-        java.util.Locale.getISOCountries().map { it to java.util.Locale("", it).getDisplayCountry(locale) }.sortedBy { it.second }
-    }
-    var query by remember { mutableStateOf("") }
-    val shown = all.filter { query.isBlank() || it.second.contains(query, ignoreCase = true) || it.first.equals(query, ignoreCase = true) }
-    Text(
-        stringResource(R.string.country_note),
-        style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-    )
-    androidx.compose.material3.OutlinedTextField(
-        query, { query = it }, singleLine = true,
-        placeholder = { Text(stringResource(R.string.country_search)) },
-        shape = MaterialTheme.shapes.medium,
-        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = com.apkorbit.store.ui.theme.Glass.FieldFocused, unfocusedContainerColor = com.apkorbit.store.ui.theme.Glass.Field,
-            focusedBorderColor = OrbitColors.Teal, unfocusedBorderColor = OrbitColors.Stroke,
-        ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(420.dp)) {
-        if (query.isBlank()) {
-            item {
-                CountryRow("${flag(deviceCountry)}  " + stringResource(R.string.country_auto, java.util.Locale("", deviceCountry).getDisplayCountry(locale)), selected == null) { onPick(null) }
-            }
-        }
-        items(shown.size) { i ->
-            val (code, name) = shown[i]
-            CountryRow("${flag(code)}  $name", selected == code) { onPick(code) }
-        }
-    }
-}
-
-@Composable
-private fun CountryRow(text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = OrbitColors.Teal)
-    }
-}
+private enum class Sheet { THEME, LANGUAGE }
 
 /** Text size (small / normal / large) and compact or comfortable layout. */
 @Composable

@@ -313,6 +313,17 @@ class InstallManager(
         }
     }
 
+    /** Uninstalls through Android's own confirmation; returns true when the app is gone. */
+    suspend fun uninstall(packageName: String): Boolean {
+        val removed = installer.uninstall(packageName) is AppInstaller.Result.Success
+        if (removed) {
+            rollback.delete(packageName)
+            set(packageName, InstallState.Idle)
+            events.poke()
+        }
+        return removed
+    }
+
     /**
      * Goes back to the version saved before the last update. Android does not let a normal app
      * install an older version over a newer one, so the app is uninstalled first (its data goes).

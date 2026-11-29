@@ -23,13 +23,4 @@ class PlayLocaleTest {
         assertEquals("ar", settings.playLocale().language)
         assertEquals(locale.country, settings.playLocale().country)
     }
-
-    @Test
-    fun chosenStoreCountryOverridesTheDevice() {
-        val settings = AppSettings(ApplicationProvider.getApplicationContext<Context>())
-        settings.storeCountry = "JP"
-        assertEquals("JP", settings.playLocale().country)
-        settings.storeCountry = null
-        assertEquals(settings.deviceCountryCode(), settings.playLocale().country)
-    }
 }
