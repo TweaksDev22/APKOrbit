@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 الإبلاغ عن ثغرة أمنية · Report a vulnerability
+    url: https://github.com/TweaksDev22/APKOrbit/security/advisories/new
+    about: بلاغ خاص لا يراه إلا المطوّر · Private report, only the maintainer sees it.

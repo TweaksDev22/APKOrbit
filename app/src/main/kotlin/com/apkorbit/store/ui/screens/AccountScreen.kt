@@ -50,6 +50,9 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.BugReport
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Layers
@@ -216,6 +219,8 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // ---- About
             SectionTitle(stringResource(R.string.account_about))
+            SelfUpdateCard()
+            Spacer(Modifier.height(12.dp))
             CreditsCard()
         }
     }
@@ -276,6 +281,82 @@ private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
 }
 
 private enum class Sheet { THEME, LANGUAGE }
+
+/** APKOrbit's own updates (from GitHub releases) and a "report a problem" link. */
+@Composable
+private fun SelfUpdateCard() {
+    val g = graph
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val available by g.selfUpdate.available.collectAsState()
+    var checking by remember { mutableStateOf(false) }
+    var upToDate by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large).padding(vertical = 6.dp)) {
+        val release = available
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.SystemUpdate, null, tint = if (release != null) OrbitColors.Star else OrbitColors.Teal)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (release != null) stringResource(R.string.self_update_title, release.version) else stringResource(R.string.self_update_check),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    when {
+                        error != null -> error!!
+                        release != null -> stringResource(R.string.self_update_current, g.selfUpdate.currentVersion)
+                        upToDate -> stringResource(R.string.self_update_latest, g.selfUpdate.currentVersion)
+                        else -> stringResource(R.string.self_update_current, g.selfUpdate.currentVersion)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (error != null) OrbitColors.Danger else OrbitColors.TextDim,
+                )
+            }
+        }
+        if (release != null && release.notes.isNotBlank()) {
+            Text(release.notes.take(600), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
+                modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth())
+        }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            when {
+                progress != null -> com.apkorbit.store.ui.components.OrbitProgressBar(progress, stringResource(R.string.downloads_downloading), null, null)
+                release != null -> com.apkorbit.store.ui.components.GlowButton(stringResource(R.string.self_update_install), {
+                    error = null
+                    progress = 0f
+                    scope.launch {
+                        runCatching {
+                            val apk = g.selfUpdate.download(release) { progress = it }
+                            progress = null
+                            g.installs.installLocal(context.packageName, listOf(apk), "APKOrbit")
+                        }.onFailure { error = it.message; progress = null }
+                    }
+                }, Modifier.fillMaxWidth())
+                else -> com.apkorbit.store.ui.components.GhostButton(
+                    stringResource(if (checking) R.string.details_resolving else R.string.self_update_check),
+                    {
+                        checking = true; error = null
+                        scope.launch {
+                            runCatching { g.selfUpdate.check() }
+                                .onSuccess { upToDate = it == null }
+                                .onFailure { error = it.message }
+                            checking = false
+                        }
+                    },
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Divider()
+        NavRow(Icons.Rounded.BugReport, stringResource(R.string.report_title), stringResource(R.string.report_body)) {
+            runCatching {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    com.apkorbit.store.system.SelfUpdate.reportUrl(context, g.selfUpdate.currentVersion)))
+            }
+        }
+    }
+}
 
 /** Text size (small / normal / large) and compact or comfortable layout. */
 @Composable

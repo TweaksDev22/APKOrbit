@@ -1,0 +1,16 @@
+name: 💡 اقتراح ميزة · Feature request
+description: فكرة لتحسين APKOrbit · An idea for APKOrbit
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: الفكرة · The idea
+      description: ماذا تريد أن يفعل التطبيق؟ · What should APKOrbit do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: لماذا؟ · Why?
+      description: ما المشكلة التي تحلها؟ · What problem does it solve?

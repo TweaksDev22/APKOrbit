@@ -192,6 +192,21 @@ class Notifier(appContext: Context) {
             .setContentIntent(open(packageName))
     }
 
+    /** A newer APKOrbit is on GitHub. */
+    fun selfUpdate(version: String) = post(ID_SELF_UPDATE) {
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setContentTitle(context.getString(R.string.self_update_title, version))
+            .setContentText(context.getString(R.string.self_update_body))
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context, ID_SELF_UPDATE,
+                    Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+    }
+
     fun priceDrop(packageName: String, label: String, now: String, before: String) = post(("price" + packageName).hashCode()) {
         themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
             .setSmallIcon(R.drawable.ic_notif_orbit)
@@ -268,5 +283,6 @@ class Notifier(appContext: Context) {
         private const val ID_UPDATES = 1001
         /** Shared with DownloadService and the update worker: the one ongoing notification. */
         const val ID_ONGOING = 4242
+        private const val ID_SELF_UPDATE = 1003
     }
 }

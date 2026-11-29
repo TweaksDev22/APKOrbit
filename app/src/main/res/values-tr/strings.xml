@@ -239,4 +239,12 @@
     <string name="backup_saving">Yedek kaydediliyor…</string>
     <string name="backup_preparing_share">Paylaşım için hazırlanıyor…</string>
     <string name="backup_no_space">Yeterli boş alan yok</string>
+    <string name="self_update_title">Yeni APKOrbit sürümü: %1$s</string>
+    <string name="self_update_body">APKOrbit\'i güncellemek için dokunun</string>
+    <string name="self_update_check">APKOrbit güncellemesini denetle</string>
+    <string name="self_update_current">Mevcut sürüm: %1$s</string>
+    <string name="self_update_latest">En son sürüm sizde (%1$s)</string>
+    <string name="self_update_install">İndir ve yükle</string>
+    <string name="report_title">Sorun bildir</string>
+    <string name="report_body">Cihaz bilgilerinizle bir GitHub bildirimi açar</string>
 </resources>

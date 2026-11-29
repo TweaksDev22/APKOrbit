@@ -239,4 +239,12 @@
     <string name="backup_saving">Sauvegarde…</string>
     <string name="backup_preparing_share">Préparation du fichier…</string>
     <string name="backup_no_space">Espace insuffisant</string>
+    <string name="self_update_title">Nouvelle version d\'APKOrbit : %1$s</string>
+    <string name="self_update_body">Touchez pour mettre à jour APKOrbit</string>
+    <string name="self_update_check">Rechercher une mise à jour d\'APKOrbit</string>
+    <string name="self_update_current">Version actuelle : %1$s</string>
+    <string name="self_update_latest">Vous avez la dernière version (%1$s)</string>
+    <string name="self_update_install">Télécharger et installer</string>
+    <string name="report_title">Signaler un problème</string>
+    <string name="report_body">Ouvre un rapport GitHub avec les infos de votre appareil</string>
 </resources>

@@ -59,6 +59,8 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
         com.apkorbit.store.system.Feedback.hapticsOn = graph.settings.haptics
         UpdateCheckWorker.schedule(this)
         graph.refreshActiveAccount()
+        // Is there a newer APKOrbit on GitHub? (quietly; shown in Settings and as a notification)
+        graph.scope.launch { runCatching { graph.selfUpdate.check() }.getOrNull()?.let { graph.notifier.selfUpdate(it.version) } }
     }
 }
 
@@ -83,6 +85,7 @@ class AppGraph(app: Application) {
     val store = PlayStoreRepository(http, accounts, locale = { settings.playLocale() })
     val purchases = PurchaseBridge(app)
     val wishlist = com.apkorbit.store.data.play.WishlistStore(store)
+    val selfUpdate = com.apkorbit.store.system.SelfUpdate(app, http)
     val backup = com.apkorbit.store.system.ApkBackup(app)
     val backups = com.apkorbit.store.system.BackupJobs(app, scope, backup)
     val rollback = com.apkorbit.store.install.RollbackStore(app)

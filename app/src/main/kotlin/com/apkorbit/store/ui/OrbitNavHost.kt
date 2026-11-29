@@ -79,6 +79,7 @@ object Routes {
     const val SEARCH_LINK = "__search__"
     const val DOWNLOADS_LINK = "__downloads__"
     const val COLLECTIONS_LINK = "__collections__"
+    const val SETTINGS_LINK = "__settings__"
     const val DOWNLOADS = "downloads"
     const val COLLECTIONS = "collections"
     const val COLLECTION = "collection/{id}"
@@ -142,6 +143,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
                 Routes.SEARCH_LINK -> nav.navigate(Routes.SEARCH) { popUpTo(Routes.DISCOVER); launchSingleTop = true }
                 Routes.DOWNLOADS_LINK -> nav.navigate(Routes.DOWNLOADS) { launchSingleTop = true }
                 Routes.COLLECTIONS_LINK -> nav.navigate(Routes.COLLECTIONS) { launchSingleTop = true }
+                Routes.SETTINGS_LINK -> nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                 else -> nav.navigate(Routes.details(link))
             }
         }

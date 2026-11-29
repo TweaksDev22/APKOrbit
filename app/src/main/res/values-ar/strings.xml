@@ -256,4 +256,12 @@
     <string name="backup_saving">جارٍ حفظ النسخة الاحتياطية…</string>
     <string name="backup_preparing_share">جارٍ تجهيز الملف للمشاركة…</string>
     <string name="backup_no_space">لا توجد مساحة كافية على الجهاز</string>
+    <string name="self_update_title">إصدار جديد من APKOrbit: %1$s</string>
+    <string name="self_update_body">اضغط لتحديث APKOrbit</string>
+    <string name="self_update_check">البحث عن تحديث لـ APKOrbit</string>
+    <string name="self_update_current">الإصدار الحالي: %1$s</string>
+    <string name="self_update_latest">لديك أحدث إصدار (%1$s)</string>
+    <string name="self_update_install">تنزيل وتثبيت التحديث</string>
+    <string name="report_title">الإبلاغ عن مشكلة</string>
+    <string name="report_body">يفتح بلاغاً على GitHub مع معلومات جهازك</string>
 </resources>

@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
             ACTION_SEARCH -> return run { deepLinks.trySend(routes.SEARCH_LINK) }
             ACTION_UPDATES -> return run { deepLinks.trySend(routes.UPDATES_LINK) }
             ACTION_DOWNLOADS -> return run { deepLinks.trySend(routes.DOWNLOADS_LINK) }
+            ACTION_SETTINGS -> return run { deepLinks.trySend(routes.SETTINGS_LINK) }
             ACTION_UPDATE_ALL -> {
                 androidx.work.WorkManager.getInstance(this).enqueue(
                     androidx.work.OneTimeWorkRequestBuilder<com.apkorbit.store.notify.UpdateCheckWorker>()
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
         const val ACTION_UPDATES = "com.apkorbit.store.action.UPDATES"
         const val ACTION_UPDATE_ALL = "com.apkorbit.store.action.UPDATE_ALL"
         const val ACTION_DOWNLOADS = "com.apkorbit.store.action.DOWNLOADS"
+        const val ACTION_SETTINGS = "com.apkorbit.store.action.SETTINGS"
 
         /** market://details?id=pkg and https://play.google.com/store/apps/details?id=pkg */
         fun packageFrom(uri: Uri?): String? {

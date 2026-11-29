@@ -240,4 +240,12 @@
     <string name="backup_saving">Saving backup…</string>
     <string name="backup_preparing_share">Preparing the file to share…</string>
     <string name="backup_no_space">Not enough free space</string>
+    <string name="self_update_title">New APKOrbit version: %1$s</string>
+    <string name="self_update_body">Tap to update APKOrbit</string>
+    <string name="self_update_check">Check for APKOrbit updates</string>
+    <string name="self_update_current">Current version: %1$s</string>
+    <string name="self_update_latest">You have the latest version (%1$s)</string>
+    <string name="self_update_install">Download and install</string>
+    <string name="report_title">Report a problem</string>
+    <string name="report_body">Opens a GitHub report with your device details</string>
 </resources>

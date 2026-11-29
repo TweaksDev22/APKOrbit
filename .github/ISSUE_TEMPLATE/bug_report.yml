@@ -1,0 +1,58 @@
+name: 🐞 بلاغ عن خطأ · Bug report
+description: شيء لا يعمل كما يجب · Something isn't working
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        شكراً للإبلاغ! للثغرات الأمنية لا تستخدم هذا النموذج، راجع SECURITY.md.
+        Thanks! For security issues use SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: إصدار APKOrbit · Version
+      placeholder: "0.13.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: الجهاز · Device
+      description: الجهاز، ونسخة Android، وهل تستخدم 卓易通 · Model, Android version, EasyAbroad?
+      placeholder: "Huawei Mate 70 · 卓易通 · Android 12"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: القسم · Area
+      options:
+        - تسجيل الدخول / microG · Sign-in
+        - التنزيل والتثبيت · Download & install
+        - التحديثات · Updates
+        - الدفع · Payments
+        - الاكتشاف والبحث · Discover & search
+        - الإشعارات · Notifications
+        - المظهر · UI
+        - أخرى · Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: ماذا حدث؟ · What happened?
+      description: صف المشكلة، وأرفق لقطة شاشة إن أمكن · Describe it; screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: خطوات إعادة المشكلة · Steps to reproduce
+      placeholder: |
+        1. افتح ...
+        2. اضغط ...
+        3. يظهر ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: ما المتوقع؟ · Expected behaviour
