@@ -36,8 +36,13 @@ class MicrogAccounts(private val context: Context) {
     /** microG Companion: the stand-in for the Play Store that serves in-app billing to other apps. */
     fun isCompanionInstalled(): Boolean = isPackageInstalled(VENDING_PACKAGE)
 
-    fun companionSettingsIntent(): Intent? = context.packageManager.getLaunchIntentForPackage(VENDING_PACKAGE)
-        ?: context.packageManager.getLaunchIntentForPackage(GMS_PACKAGE)
+    /**
+     * microG's own settings (in 卓易通: "Framework Settings"). Opened directly, not through the
+     * Companion, which in some builds only forwards here with a "cannot be used standalone" toast.
+     * microG has no link to the Play Store services page itself, so the user taps through.
+     */
+    fun companionSettingsIntent(): Intent? = context.packageManager.getLaunchIntentForPackage(GMS_PACKAGE)
+        ?: context.packageManager.getLaunchIntentForPackage(VENDING_PACKAGE)
 
     /** The system account picker for Google accounts; it also offers "Add account" (microG's sign-in). */
     fun chooseAccountIntent(selected: String? = null): Intent = AccountManager.newChooseAccountIntent(

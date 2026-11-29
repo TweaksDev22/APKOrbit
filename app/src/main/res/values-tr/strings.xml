@@ -79,7 +79,7 @@
     <string name="payments_missing">Yüklü değil</string>
     <string name="payments_inapp_body">APKOrbit\'ten yüklediğiniz uygulamalar Google Play Store\'a bağlıdır; uygulama içi satın almaları Google\'ın resmi ödeme ekranıyla (kart veya Google Play bakiyesi) microG Companion üzerinden yapılır. Companion ayarlarında uygulama içi faturalandırmanın açık olduğundan emin olun.</string>
     <string name="payments_companion_missing">Uygulama içi satın almaların çalışması için microG Companion\'ı (microG\'nin Play Store yerine geçeni) yükleyin.</string>
-    <string name="payments_open_companion">microG ödeme ayarlarını aç</string>
+    <string name="payments_open_companion">microG ayarlarını aç</string>
     <string name="payments_paid_apps">Ücretli uygulamalar: aynı hesapla Google Play sayfasından bir kez satın alın, sonra APKOrbit\'ten yükleyip güncelleyin.</string>
     <string name="about_version">Sürüm %1$s</string>
     <string name="about_developed_by">Geliştiren</string>
@@ -173,4 +173,5 @@
     <string name="history_kind_restore">Dosyadan geri yüklendi</string>
     <string name="widget_name">APKOrbit güncellemeleri</string>
     <string name="widget_description">Mevcut güncellemeler ve hepsini yükleme düğmesi</string>
+    <string name="payments_steps">Ödemeleri açmak için: microG ayarlarını açın → \"Play Store services\" → \"Handle billing requests\"i açın. Bazı uygulamalar aynı sayfada \"License verification\" da ister.</string>
 </resources>

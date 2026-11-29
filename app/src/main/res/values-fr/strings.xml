@@ -79,7 +79,7 @@
     <string name="payments_missing">Non installé</string>
     <string name="payments_inapp_body">Les applis installées depuis APKOrbit sont liées au Google Play Store : leurs achats intégrés passent par microG Companion avec la page de paiement officielle de Google (carte ou solde Google Play). Vérifiez que la facturation intégrée est activée dans les réglages de Companion.</string>
     <string name="payments_companion_missing">Installez microG Companion (le remplaçant du Play Store de microG) pour que les achats intégrés fonctionnent.</string>
-    <string name="payments_open_companion">Ouvrir les réglages de paiement de microG</string>
+    <string name="payments_open_companion">Ouvrir les réglages de microG</string>
     <string name="payments_paid_apps">Applis payantes : achetez-les une fois sur la page Google Play avec le même compte, puis installez-les et mettez-les à jour depuis APKOrbit.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_developed_by">Développé par</string>
@@ -173,4 +173,5 @@
     <string name="history_kind_restore">Restauré depuis un fichier</string>
     <string name="widget_name">Mises à jour APKOrbit</string>
     <string name="widget_description">Mises à jour disponibles, avec un bouton pour tout installer</string>
+    <string name="payments_steps">Pour activer les paiements : ouvrez les réglages de microG → « Play Store services » → activez « Handle billing requests ». Certaines applis demandent aussi « License verification » sur la même page.</string>
 </resources>

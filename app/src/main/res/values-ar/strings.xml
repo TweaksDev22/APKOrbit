@@ -94,7 +94,7 @@
     <string name="payments_missing">غير مثبّت</string>
     <string name="payments_inapp_body">التطبيقات التي تثبّتها من APKOrbit مربوطة بمتجر Google Play، فمشترياتها الداخلية تتم عبر microG Companion بصفحة الدفع الرسمية من Google (بطاقة أو رصيد Google Play). تأكّد أن خيار الدفع داخل التطبيقات مفعّل في إعدادات Companion.</string>
     <string name="payments_companion_missing">ثبّت microG Companion (بديل متجر Play من microG) لتعمل المشتريات داخل التطبيقات.</string>
-    <string name="payments_open_companion">فتح إعدادات الدفع في microG</string>
+    <string name="payments_open_companion">فتح إعدادات microG</string>
     <string name="payments_paid_apps">التطبيقات المدفوعة: اشترِها مرة واحدة من صفحة Google Play بنفس الحساب، ثم ثبّتها وحدّثها من APKOrbit.</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_developed_by">تطوير</string>
@@ -190,4 +190,5 @@
     <string name="history_kind_restore">استعادة من ملف</string>
     <string name="widget_name">تحديثات APKOrbit</string>
     <string name="widget_description">عدد التحديثات المتاحة وزر لتحديثها كلها</string>
+    <string name="payments_steps">لتفعيل الدفع: افتح إعدادات microG ← \"Play Store services\" ← فعّل \"Handle billing requests\". بعض التطبيقات تحتاج أيضاً تفعيل \"License verification\" في نفس الصفحة.</string>
 </resources>

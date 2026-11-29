@@ -359,6 +359,13 @@ private fun PaymentsCard(companionInstalled: Boolean, onOpenCompanion: () -> Uni
             style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
         )
         if (companionInstalled) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.payments_steps),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .background(com.apkorbit.store.ui.theme.Glass.Field).padding(12.dp),
+            )
             Spacer(Modifier.height(12.dp))
             com.apkorbit.store.ui.components.GhostButton(stringResource(R.string.payments_open_companion), onOpenCompanion, Modifier.fillMaxWidth())
         }
