@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
@@ -83,7 +84,9 @@ fun playImage(url: String, px: Int, byHeight: Boolean = false): String {
 @Composable
 fun AppIcon(url: String, size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(size * 0.24f)
-    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
+    // On mobile data icons are fetched a bit smaller to save data; the cache keeps both.
+    val metered by com.apkorbit.store.system.NetworkState.metered.collectAsState()
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }.let { if (metered) (it * 0.65f).toInt() else it }
     AsyncImage(
         model = playImage(url, px),
         contentDescription = null,

@@ -209,4 +209,13 @@
     <string name="background_title">Funcionar en segundo plano sin límites</string>
     <string name="background_off">Toca para permitir, así el sistema no detiene las descargas</string>
     <string name="background_on">Permitido: las descargas y actualizaciones no se detendrán</string>
+    <string name="notif_updating">Actualizando %1$s</string>
+    <string name="notif_installing_update">Instalando actualización de %1$s</string>
+    <string name="notif_updated">%1$s actualizada ✓</string>
+    <string name="display_text_size">Tamaño del texto</string>
+    <string name="display_small">Pequeño</string>
+    <string name="display_normal">Normal</string>
+    <string name="display_large">Grande</string>
+    <string name="display_compact">Vista compacta</string>
+    <string name="display_compact_body">Elementos algo más pequeños, más apps en pantalla</string>
 </resources>

@@ -226,4 +226,13 @@
     <string name="background_title">العمل في الخلفية بدون قيود</string>
     <string name="background_off">اضغط للسماح، حتى لا يوقف النظام التنزيلات والتحديثات</string>
     <string name="background_on">مسموح: التنزيلات والتحديثات لا تتوقف</string>
+    <string name="notif_updating">جارٍ تحديث %1$s</string>
+    <string name="notif_installing_update">جارٍ تثبيت تحديث %1$s</string>
+    <string name="notif_updated">تم تحديث %1$s ✓</string>
+    <string name="display_text_size">حجم الخط</string>
+    <string name="display_small">صغير</string>
+    <string name="display_normal">عادي</string>
+    <string name="display_large">كبير</string>
+    <string name="display_compact">عرض مضغوط</string>
+    <string name="display_compact_body">عناصر أصغر قليلاً لتظهر تطبيقات أكثر في الشاشة</string>
 </resources>

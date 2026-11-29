@@ -352,13 +352,18 @@ private fun Details(
 
         // Screenshots
         if (app.screenshots.isNotEmpty()) {
+            var viewing by remember { mutableStateOf<Int?>(null) }
+            val metered by com.apkorbit.store.system.NetworkState.metered.collectAsState()
+            viewing?.let { com.apkorbit.store.ui.components.ScreenshotViewer(app.screenshots, it) { viewing = null } }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(app.screenshots) { url ->
+                items(app.screenshots.size) { index ->
+                    val url = app.screenshots[index]
                     AsyncImage(
-                        model = com.apkorbit.store.ui.components.playImage(url, 660, byHeight = true),
+                        model = com.apkorbit.store.ui.components.playImage(url, if (metered) 420 else 660, byHeight = true),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.height(220.dp).width(124.dp).glass(MaterialTheme.shapes.medium),
+                        modifier = Modifier.height(220.dp).width(124.dp).glass(MaterialTheme.shapes.medium)
+                            .clickable { viewing = index },
                     )
                 }
             }

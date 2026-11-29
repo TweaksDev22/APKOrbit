@@ -210,4 +210,13 @@
     <string name="background_title">Run in the background without limits</string>
     <string name="background_off">Tap to allow, so the system doesn\'t stop downloads and updates</string>
     <string name="background_on">Allowed: downloads and updates won\'t be stopped</string>
+    <string name="notif_updating">Updating %1$s</string>
+    <string name="notif_installing_update">Installing %1$s update</string>
+    <string name="notif_updated">%1$s updated ✓</string>
+    <string name="display_text_size">Text size</string>
+    <string name="display_small">Small</string>
+    <string name="display_normal">Normal</string>
+    <string name="display_large">Large</string>
+    <string name="display_compact">Compact layout</string>
+    <string name="display_compact_body">Slightly smaller items, more apps on screen</string>
 </resources>

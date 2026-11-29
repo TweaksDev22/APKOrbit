@@ -48,6 +48,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.ViewCompact
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Palette
@@ -118,6 +120,13 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHis
                 modifier = Modifier.weight(1f),
             ) { sheet = Sheet.LANGUAGE }
         }
+        Spacer(Modifier.height(12.dp))
+        DisplayCard(
+            textScale = com.apkorbit.store.ui.theme.DisplayState.textScale,
+            compact = com.apkorbit.store.ui.theme.DisplayState.compact,
+            onText = { g.settings.textScale = it; com.apkorbit.store.ui.theme.DisplayState.textScale = it },
+            onCompact = { g.settings.compact = it; com.apkorbit.store.ui.theme.DisplayState.compact = it },
+        )
         Spacer(Modifier.height(12.dp))
         var alerts by remember { mutableStateOf(g.settings.updateAlerts) }
         var auto by remember { mutableStateOf(g.settings.autoUpdate) }
@@ -195,6 +204,24 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHis
 }
 
 private enum class Sheet { THEME, LANGUAGE }
+
+/** Text size (small / normal / large) and compact or comfortable layout. */
+@Composable
+private fun DisplayCard(textScale: Float, compact: Boolean, onText: (Float) -> Unit, onCompact: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large).padding(vertical = 8.dp)) {
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.FormatSize, null, tint = OrbitColors.Teal)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.display_text_size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.9f to R.string.display_small, 1f to R.string.display_normal, 1.15f to R.string.display_large).forEach { (v, label) ->
+                FilterChip(stringResource(label), kotlin.math.abs(textScale - v) < 0.01f) { onText(v) }
+            }
+        }
+        ToggleRow(Icons.Rounded.ViewCompact, stringResource(R.string.display_compact), stringResource(R.string.display_compact_body), compact, onChange = onCompact)
+    }
+}
 
 /**
  * "Work in the background without limits": asks Android to stop battery-optimizing APKOrbit so

@@ -22,8 +22,8 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.8.0"
+        versionCode = 10
+        versionName = "0.9.0"
     }
 
     // One stable key for every build, so each new APK installs over the last one.
@@ -97,6 +97,8 @@ dependencies {
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

@@ -163,7 +163,8 @@ class InstallManager(
             local.record(HistoryEntry(pkg, r.label, r.iconUrl, r.versionName, fetched, System.currentTimeMillis(), kind, success, error))
 
         set(pkg, InstallState.Resolving)
-        notifier.progress(pkg, r.label, null, installing = false)
+        val icon = notifier.appIcon(pkg, r.iconUrl)
+        notifier.progress(pkg, r.label, null, installing = false, update = updating, icon = icon)
         try {
             val base = if (updating) withContext(Dispatchers.IO) { installed.patchBase(pkg) } else null
             val files = store.resolveFiles(pkg, r.versionCode, r.offerType, installed.certificateSha256(pkg), base)
@@ -184,7 +185,11 @@ class InstallManager(
                 lastBytes = done
                 val fraction = if (total > 0) (done.toFloat() / total).coerceAtMost(1f) else null
                 set(pkg, InstallState.Downloading(fraction, done, total, speed.toLong(), delta))
-                notifier.progress(pkg, r.label, fraction, installing = false)
+                val detail = listOfNotNull(
+                    "${android.text.format.Formatter.formatShortFileSize(context, done)} / ${android.text.format.Formatter.formatShortFileSize(context, total)}",
+                    if (delta) context.getString(com.apkorbit.store.R.string.delta_badge) else null,
+                ).joinToString(" · ")
+                notifier.progress(pkg, r.label, fraction, installing = false, update = updating, icon = icon, detail = detail)
             }
             fetched = downloader.lastFetchedBytes
 
@@ -195,7 +200,7 @@ class InstallManager(
             }
 
             set(pkg, InstallState.Installing)
-            notifier.progress(pkg, r.label, null, installing = true)
+            notifier.progress(pkg, r.label, null, installing = true, update = updating, icon = icon)
             val result = installer.install(pkg, local)
             // Trust the device over the callback: if the new version is there, it worked.
             val landed = (installed.versionCode(pkg) ?: -1) >= r.versionCode
@@ -203,7 +208,7 @@ class InstallManager(
                 installed.markStoreApp(pkg)
                 downloader.clear(pkg)
                 set(pkg, InstallState.Installed)
-                notifier.installed(pkg, r.label)
+                notifier.installed(pkg, r.label, update = updating, icon = icon)
                 history(success = true)
                 events.poke()
             } else {

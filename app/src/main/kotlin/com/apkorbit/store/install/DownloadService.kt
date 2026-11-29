@@ -66,7 +66,8 @@ class DownloadService : Service() {
     private fun build(count: Int, progress: Float?): Notification {
         val text = AppSettings.localized(this)
         return NotificationCompat.Builder(this, Notifier.CHANNEL_DOWNLOADS)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_notif_orbit)
+            .setColor((application as OrbitApp).graph.notifier.accent())
             .setContentTitle(text.getString(R.string.service_title, count))
             .setContentText(text.getString(R.string.service_body))
             .setProgress(100, ((progress ?: 0f) * 100).toInt(), progress == null)

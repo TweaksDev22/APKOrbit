@@ -33,10 +33,30 @@ class Notifier(appContext: Context) {
         }
     }
 
-    fun progress(packageName: String, label: String, progress: Float?, installing: Boolean) = post(packageName.hashCode()) {
-        NotificationCompat.Builder(context, CHANNEL_DOWNLOADS)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(context.getString(if (installing) R.string.notif_installing else R.string.notif_downloading, label))
+    /**
+     * The live download notification. [update] picks "Updating X" over "Downloading X";
+     * [icon] is the app's own icon, shown large like Google Play does.
+     */
+    fun progress(
+        packageName: String,
+        label: String,
+        progress: Float?,
+        installing: Boolean,
+        update: Boolean = false,
+        icon: android.graphics.Bitmap? = null,
+        detail: String? = null,
+    ) = post(packageName.hashCode()) {
+        val title = when {
+            installing && update -> R.string.notif_installing_update
+            installing -> R.string.notif_installing
+            update -> R.string.notif_updating
+            else -> R.string.notif_downloading
+        }
+        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
+            .setLargeIcon(icon)
+            .setContentText(detail)
+            .setContentTitle(context.getString(title, label))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, ((progress ?: 0f) * 100).toInt(), progress == null || installing)
@@ -44,17 +64,18 @@ class Notifier(appContext: Context) {
             .apply { if (progress != null && !installing) setSubText("${(progress * 100).toInt()}%") }
     }
 
-    fun installed(packageName: String, label: String) = post(packageName.hashCode()) {
-        NotificationCompat.Builder(context, CHANNEL_DOWNLOADS)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle(context.getString(R.string.notif_installed, label))
+    fun installed(packageName: String, label: String, update: Boolean = false, icon: android.graphics.Bitmap? = null) = post(packageName.hashCode()) {
+        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
+            .setLargeIcon(icon)
+            .setContentTitle(context.getString(if (update) R.string.notif_updated else R.string.notif_installed, label))
             .setAutoCancel(true)
             .setContentIntent(open(packageName))
     }
 
     fun failed(packageName: String, label: String, reason: String) = post(packageName.hashCode()) {
-        NotificationCompat.Builder(context, CHANNEL_DOWNLOADS)
-            .setSmallIcon(android.R.drawable.stat_notify_error)
+        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.notif_failed, label))
             .setContentText(reason)
             .setAutoCancel(true)
@@ -68,8 +89,8 @@ class Notifier(appContext: Context) {
         val label = runCatching {
             context.packageManager.getApplicationInfo(packageName, 0).loadLabel(context.packageManager).toString()
         }.getOrDefault(packageName)
-        NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.notif_confirm, label))
             .setContentText(context.getString(R.string.notif_confirm_body))
             .setAutoCancel(true)
@@ -82,8 +103,8 @@ class Notifier(appContext: Context) {
     }
 
     fun needsApproval(packageName: String, label: String, count: Int) = post(packageName.hashCode()) {
-        NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.perm_notif_title, label))
             .setContentText(context.getString(R.string.perm_notif_body, count))
             .setAutoCancel(true)
@@ -91,8 +112,8 @@ class Notifier(appContext: Context) {
     }
 
     fun priceDrop(packageName: String, label: String, now: String, before: String) = post(("price" + packageName).hashCode()) {
-        NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(android.R.drawable.star_on)
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(
                 if (now == "0") context.getString(R.string.notif_now_free, label)
                 else context.getString(R.string.notif_price_drop, label, now),
@@ -103,8 +124,8 @@ class Notifier(appContext: Context) {
     }
 
     fun updatesAvailable(count: Int, names: List<String>) = post(ID_UPDATES) {
-        NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.notif_updates_title, count))
             .setContentText(names.take(4).joinToString(AppSettings(appContext).language.comma))
             .setStyle(NotificationCompat.BigTextStyle().bigText(names.joinToString(AppSettings(appContext).language.comma)))
@@ -117,6 +138,30 @@ class Notifier(appContext: Context) {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
+    }
+
+    /** Every notification wears the theme: the orbit glyph tinted with the theme's accent. */
+    private fun themed(builder: NotificationCompat.Builder): NotificationCompat.Builder = builder
+        .setSmallIcon(R.drawable.ic_notif_orbit)
+        .setColor(accent())
+
+    fun accent(): Int = com.apkorbit.store.ui.theme.ThemeState.palette.primary.let {
+        android.graphics.Color.argb((it.alpha * 255).toInt(), (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt())
+    }
+
+    private val icons = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+
+    /** The app's icon as a bitmap for notifications, loaded once through the image cache. */
+    suspend fun appIcon(packageName: String, url: String): android.graphics.Bitmap? {
+        icons[packageName]?.let { return it }
+        if (url.isBlank()) return null
+        return runCatching {
+            val request = coil3.request.ImageRequest.Builder(appContext)
+                .data(com.apkorbit.store.ui.components.playImage(url, 192)).size(192)
+                .build()
+            val result = coil3.SingletonImageLoader.get(appContext).execute(request)
+            (result.image as? coil3.BitmapImage)?.bitmap?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        }.getOrNull()?.also { icons[packageName] = it }
     }
 
     private fun open(packageName: String): PendingIntent = PendingIntent.getActivity(

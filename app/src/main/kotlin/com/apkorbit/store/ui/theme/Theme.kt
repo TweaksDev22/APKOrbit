@@ -98,6 +98,16 @@ object ThemeState {
     val palette: Palette get() = choice.palette
 }
 
+/** Text size and layout density chosen in Settings; reading them recomposes the app. */
+object DisplayState {
+    var textScale by mutableStateOf(1f)
+    var compact by mutableStateOf(false)
+    fun apply(text: Float, compact: Boolean) {
+        textScale = text
+        this.compact = compact
+    }
+}
+
 /** The current theme's colors. Names are kept from the first, night-only design. */
 object OrbitColors {
     val Night get() = ThemeState.palette.night
@@ -152,8 +162,16 @@ private val shapes = Shapes(
 @Composable
 fun OrbitTheme(content: @Composable () -> Unit) {
     val palette = ThemeState.palette
-    MaterialTheme(colorScheme = schemeFor(palette), typography = type, shapes = shapes) {
-        // Gives every Text the theme's default color, not Material's fallback.
-        CompositionLocalProvider(LocalContentColor provides palette.text, content = content)
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    // Compact shrinks everything ~10% (more apps per screen); text size scales only the text.
+    val density = androidx.compose.ui.unit.Density(
+        density = base.density * (if (DisplayState.compact) 0.9f else 1f),
+        fontScale = base.fontScale * DisplayState.textScale,
+    )
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides density) {
+        MaterialTheme(colorScheme = schemeFor(palette), typography = type, shapes = shapes) {
+            // Gives every Text the theme's default color, not Material's fallback.
+            CompositionLocalProvider(LocalContentColor provides palette.text, content = content)
+        }
     }
 }

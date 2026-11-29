@@ -38,6 +38,16 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_UPDATE_ALERTS, true)
         set(value) = prefs.edit { putBoolean(KEY_UPDATE_ALERTS, value) }
 
+    /** Text size: 0.9 small, 1.0 normal, 1.15 large. */
+    var textScale: Float
+        get() = prefs.getFloat(KEY_TEXT_SCALE, 1f)
+        set(value) = prefs.edit { putFloat(KEY_TEXT_SCALE, value) }
+
+    /** Compact layout: everything slightly smaller, so more apps fit on screen. */
+    var compact: Boolean
+        get() = prefs.getBoolean(KEY_COMPACT, false)
+        set(value) = prefs.edit { putBoolean(KEY_COMPACT, value) }
+
     /** Change the home-screen icon's colors along with the theme. */
     var themedIcon: Boolean
         get() = prefs.getBoolean(KEY_THEMED_ICON, true)
@@ -87,6 +97,8 @@ class AppSettings(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_UPDATE_ALERTS = "update_alerts"
         private const val KEY_AUTO_UPDATE = "auto_update"
+        private const val KEY_TEXT_SCALE = "text_scale"
+        private const val KEY_COMPACT = "compact"
         private const val KEY_THEMED_ICON = "themed_icon"
         private const val KEY_AUTO_UPDATE_WIFI = "auto_update_wifi"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"

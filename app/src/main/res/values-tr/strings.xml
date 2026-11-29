@@ -209,4 +209,13 @@
     <string name="background_title">Arka planda sınırsız çalış</string>
     <string name="background_off">İzin vermek için dokunun; sistem indirmeleri durdurmasın</string>
     <string name="background_on">İzin verildi: indirmeler ve güncellemeler durmaz</string>
+    <string name="notif_updating">%1$s güncelleniyor</string>
+    <string name="notif_installing_update">%1$s güncellemesi yükleniyor</string>
+    <string name="notif_updated">%1$s güncellendi ✓</string>
+    <string name="display_text_size">Yazı boyutu</string>
+    <string name="display_small">Küçük</string>
+    <string name="display_normal">Normal</string>
+    <string name="display_large">Büyük</string>
+    <string name="display_compact">Sıkı görünüm</string>
+    <string name="display_compact_body">Biraz daha küçük öğeler, ekranda daha çok uygulama</string>
 </resources>

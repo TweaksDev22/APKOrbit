@@ -54,6 +54,8 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
         super.onCreate()
         graph = AppGraph(this)
         ThemeState.choice = graph.settings.theme
+        com.apkorbit.store.ui.theme.DisplayState.apply(graph.settings.textScale, graph.settings.compact)
+        com.apkorbit.store.system.NetworkState.start(this)
         UpdateCheckWorker.schedule(this)
         graph.refreshActiveAccount()
     }

@@ -64,7 +64,8 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
     private fun foregroundInfo(count: Int): androidx.work.ForegroundInfo {
         val text = com.apkorbit.store.data.settings.AppSettings.localized(applicationContext)
         val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, Notifier.CHANNEL_DOWNLOADS)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(com.apkorbit.store.R.drawable.ic_notif_orbit)
+            .setColor((applicationContext as OrbitApp).graph.notifier.accent())
             .setContentTitle(text.getString(com.apkorbit.store.R.string.service_title, count))
             .setOngoing(true).setSilent(true).setProgress(0, 0, true)
             .build()
