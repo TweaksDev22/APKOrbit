@@ -1,0 +1,204 @@
+package app.sahab.store.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.sahab.store.AppGraph
+import app.sahab.store.R
+import app.sahab.store.data.device.InstalledApps
+import app.sahab.store.data.play.AppSummary
+import app.sahab.store.data.play.AppUpdate
+import app.sahab.store.data.play.StoreError
+import app.sahab.store.install.InstallState
+import app.sahab.store.ui.UiState
+import app.sahab.store.ui.components.AppRow
+import app.sahab.store.ui.components.ErrorMessage
+import app.sahab.store.ui.components.GhostButton
+import app.sahab.store.ui.components.GlowButton
+import app.sahab.store.ui.components.Loading
+import app.sahab.store.ui.components.Message
+import app.sahab.store.ui.components.formatBytes
+import app.sahab.store.ui.graph
+import app.sahab.store.ui.load
+import app.sahab.store.ui.theme.SahabColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
+    var updates by mutableStateOf<UiState<List<AppUpdate>>>(UiState.Loading)
+        private set
+    var installed by mutableStateOf<UiState<List<InstalledApps.LocalApp>>>(UiState.Loading)
+        private set
+    var library by mutableStateOf<UiState<List<AppSummary>>>(UiState.Loading)
+        private set
+
+    val installStates = app.installs.states
+
+    // The library loads from the screen, keyed on the active account.
+    init {
+        refreshInstalled()
+        refreshUpdates()
+    }
+
+    fun refreshInstalled() {
+        viewModelScope.launch { installed = load { withContext(Dispatchers.IO) { app.installedApps.list() } } }
+    }
+
+    fun refreshUpdates() {
+        updates = UiState.Loading
+        viewModelScope.launch {
+            updates = load {
+                val local = withContext(Dispatchers.IO) { app.installedApps.forUpdateCheck() }
+                app.store.checkUpdates(local).sortedBy { it.app.name.lowercase() }
+            }
+        }
+    }
+
+    fun refreshLibrary() {
+        library = UiState.Loading
+        viewModelScope.launch { library = load { app.store.library() } }
+    }
+
+    fun update(u: AppUpdate) = app.installs.install(u.app.packageName, u.newVersionCode, u.offerType)
+
+    fun updateAll() = (updates as? UiState.Ready)?.data?.forEach(::update)
+}
+
+@Composable
+fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: PaddingValues) {
+    val g = graph
+    val vm = viewModel { MyAppsViewModel(g) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val active by g.accounts.active.collectAsState()
+    LaunchedEffect(active?.email) { vm.refreshLibrary() }
+
+    Column(Modifier.fillMaxSize().background(SahabColors.Sky).statusBarsPadding()) {
+        Text(stringResource(R.string.my_apps_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(20.dp, 16.dp))
+        val titles = listOf(R.string.tab_updates, R.string.tab_installed, R.string.tab_library)
+        PrimaryTabRow(
+            selectedTabIndex = tab,
+            containerColor = SahabColors.Night.copy(alpha = 0f),
+            contentColor = SahabColors.Text,
+        ) {
+            titles.forEachIndexed { i, title ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(stringResource(title)) })
+            }
+        }
+        val bottom = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)
+        when (tab) {
+            0 -> UpdatesTab(vm, onApp, bottom)
+            1 -> InstalledTab(vm, onApp, bottom)
+            else -> LibraryTab(vm, onApp, onSignIn, bottom)
+        }
+    }
+}
+
+@Composable
+private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: PaddingValues) {
+    val states by vm.installStates.collectAsState()
+    when (val s = vm.updates) {
+        UiState.Loading -> Loading()
+        is UiState.Error -> ErrorMessage(s.error, vm::refreshUpdates)
+        is UiState.Ready -> if (s.data.isEmpty()) {
+            Message(stringResource(R.string.updates_none))
+        } else {
+            LazyColumn(contentPadding = padding) {
+                item {
+                    GlowButton(stringResource(R.string.updates_all, s.data.size), vm::updateAll, Modifier.fillMaxWidth().padding(16.dp, 8.dp))
+                }
+                items(s.data, key = { it.app.packageName }) { u ->
+                    AppRow(
+                        u.app,
+                        onClick = { onApp(u.app.packageName) },
+                        subtitle = "${u.newVersionName} · ${formatBytes(u.downloadBytes)}",
+                        trailing = { UpdateButton(states[u.app.packageName] ?: InstallState.Idle) { vm.update(u) } },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateButton(state: InstallState, onUpdate: () -> Unit) {
+    when (state) {
+        InstallState.Resolving, InstallState.Installing -> CircularProgressIndicator(Modifier.width(24.dp), color = SahabColors.Teal, strokeWidth = 2.dp)
+        is InstallState.Downloading -> CircularProgressIndicator(
+            progress = { state.progress ?: 0f },
+            modifier = Modifier.width(24.dp),
+            color = SahabColors.Teal,
+            strokeWidth = 2.dp,
+        )
+        InstallState.Installed -> Text("✓", color = SahabColors.Teal, style = MaterialTheme.typography.titleMedium)
+        else -> GhostButton(stringResource(R.string.details_update), onUpdate)
+    }
+}
+
+@Composable
+private fun InstalledTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: PaddingValues) {
+    when (val s = vm.installed) {
+        UiState.Loading -> Loading()
+        is UiState.Error -> ErrorMessage(s.error, vm::refreshInstalled)
+        is UiState.Ready -> if (s.data.isEmpty()) {
+            Message(stringResource(R.string.installed_none))
+        } else {
+            LazyColumn(contentPadding = padding) {
+                items(s.data, key = { it.packageName }) { local ->
+                    // Icons come from Play by package name; Play's own icon URL is not known offline.
+                    AppRow(
+                        AppSummary(local.packageName, local.label, local.packageName, "", 0f, true, ""),
+                        onClick = { onApp(local.packageName) },
+                        subtitle = local.versionName,
+                        trailing = {},
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryTab(vm: MyAppsViewModel, onApp: (String) -> Unit, onSignIn: () -> Unit, padding: PaddingValues) {
+    when (val s = vm.library) {
+        UiState.Loading -> Loading()
+        is UiState.Error -> if (s.error is StoreError.NeedsAccount) {
+            Message(stringResource(R.string.library_needs_account)) { GlowButton(stringResource(R.string.sign_in), onSignIn) }
+        } else {
+            ErrorMessage(s.error, vm::refreshLibrary)
+        }
+        is UiState.Ready -> if (s.data.isEmpty()) {
+            Message(stringResource(R.string.library_none))
+        } else {
+            LazyColumn(contentPadding = padding) {
+                items(s.data, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
+            }
+        }
+    }
+}

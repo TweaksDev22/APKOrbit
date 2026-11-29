@@ -1,0 +1,240 @@
+package app.sahab.store.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.sahab.store.R
+import app.sahab.store.data.play.AppSection
+import app.sahab.store.data.play.AppSummary
+import app.sahab.store.data.play.StoreError
+import app.sahab.store.ui.theme.SahabColors
+import coil3.compose.AsyncImage
+import java.util.Locale
+
+@Composable
+fun AppIcon(url: String, size: Dp, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(size * 0.24f)
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(SahabColors.CardHigh)
+            .border(1.dp, SahabColors.Stroke, shape),
+    )
+}
+
+@Composable
+fun RatingLabel(rating: Float, modifier: Modifier = Modifier) {
+    if (rating <= 0f) return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(String.format(Locale.US, "%.1f", rating), style = MaterialTheme.typography.labelMedium, color = SahabColors.TextDim)
+        Spacer(Modifier.width(2.dp))
+        Icon(Icons.Rounded.Star, null, tint = SahabColors.Star, modifier = Modifier.size(13.dp))
+    }
+}
+
+@Composable
+fun PriceLabel(app: AppSummary) {
+    Text(
+        if (app.isFree || app.price.isBlank()) stringResource(R.string.free) else app.price,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (app.isFree) SahabColors.Teal else SahabColors.Blue,
+    )
+}
+
+/** Tall card used in horizontal home sections. */
+@Composable
+fun AppTile(app: AppSummary, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(104.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+    ) {
+        AppIcon(app.iconUrl, 92.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(app.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RatingLabel(app.rating)
+            Spacer(Modifier.weight(1f))
+            PriceLabel(app)
+        }
+    }
+}
+
+/** Full-width row used in search results and lists. [trailing] holds an action button. */
+@Composable
+fun AppRow(
+    app: AppSummary,
+    onClick: () -> Unit,
+    subtitle: String = app.developer,
+    trailing: @Composable () -> Unit = { PriceLabel(app) },
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(app.iconUrl, 56.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(app.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = SahabColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RatingLabel(app.rating)
+        }
+        Spacer(Modifier.width(12.dp))
+        trailing()
+    }
+}
+
+@Composable
+fun SectionRow(section: AppSection, onApp: (AppSummary) -> Unit) {
+    Column(Modifier.padding(vertical = 10.dp)) {
+        Text(
+            section.title,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+        )
+        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(section.apps, key = { it.packageName }) { app -> AppTile(app) { onApp(app) } }
+        }
+    }
+}
+
+/** The signature Sahab button: a blue-to-teal gradient pill. */
+@Composable
+fun GlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Box(
+        modifier
+            .clip(CircleShape)
+            .background(if (enabled) SahabColors.Accent else androidx.compose.ui.graphics.SolidColor(SahabColors.Stroke))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) SahabColors.Night else SahabColors.TextDim, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(CircleShape)
+            .border(1.dp, SahabColors.Stroke, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = SahabColors.Text)
+    }
+}
+
+@Composable
+fun Loading(modifier: Modifier = Modifier.fillMaxSize()) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = SahabColors.Teal, strokeWidth = 3.dp)
+    }
+}
+
+@Composable
+fun Message(text: String, modifier: Modifier = Modifier.fillMaxSize(), action: (@Composable () -> Unit)? = null) {
+    Column(
+        modifier.padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Rounded.CloudOff, null, tint = SahabColors.TextDim, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = SahabColors.TextDim, textAlign = TextAlign.Center)
+        if (action != null) {
+            Spacer(Modifier.height(16.dp))
+            action()
+        }
+    }
+}
+
+@Composable
+fun ErrorMessage(error: Throwable, onRetry: () -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
+    Message(errorText(error), modifier) { TextButton(onClick = onRetry) { Text(stringResource(R.string.retry), color = SahabColors.Teal) } }
+}
+
+@Composable
+fun errorText(error: Throwable): String = when (error) {
+    is StoreError.Network -> stringResource(R.string.error_network)
+    is StoreError.RateLimited -> stringResource(R.string.error_rate_limited)
+    is StoreError.NeedsAccount -> stringResource(R.string.error_needs_account)
+    is StoreError.NotFound -> stringResource(R.string.error_not_found)
+    is StoreError.NotPurchased -> stringResource(R.string.error_not_purchased)
+    else -> stringResource(R.string.error_generic, error.message ?: error.toString())
+}
+
+@Composable
+fun Chip(text: String, modifier: Modifier = Modifier, color: Color = SahabColors.TextDim) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(SahabColors.Card)
+            .border(1.dp, SahabColors.Stroke, CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+fun formatBytes(bytes: Long): String {
+    if (bytes <= 0) return "—"
+    val units = listOf("B", "KB", "MB", "GB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024 && unit < units.lastIndex) {
+        value /= 1024
+        unit++
+    }
+    return if (unit <= 1) "${value.toInt()} ${units[unit]}" else String.format(Locale.US, "%.1f %s", value, units[unit])
+}

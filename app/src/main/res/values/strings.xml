@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">سحاب</string>
+
+    <!-- Navigation -->
+    <string name="nav_discover">اكتشف</string>
+    <string name="nav_search">بحث</string>
+    <string name="nav_my_apps">تطبيقاتي</string>
+    <string name="nav_account">الحساب</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">متجر تطبيقاتك، بشكل جديد</string>
+    <string name="onboarding_body">تصفّح تطبيقات Google Play وثبّتها وحدّثها من مكان واحد، بحساب Google أو بدون حساب.</string>
+    <string name="onboarding_point_1">تصفّح وابحث بدون تسجيل دخول</string>
+    <string name="onboarding_point_2">أكثر من حساب Google وتبديل سريع بينها</string>
+    <string name="onboarding_point_3">تحديثات تلقائية لتطبيقاتك المثبّتة</string>
+    <string name="onboarding_sign_in">تسجيل الدخول بحساب Google</string>
+    <string name="onboarding_skip">المتابعة بدون حساب</string>
+
+    <!-- Sign in -->
+    <string name="sign_in_title">تسجيل الدخول</string>
+    <string name="sign_in_working">جارٍ ربط الحساب…</string>
+    <string name="sign_in_email_title">البريد الإلكتروني</string>
+    <string name="sign_in_email_body">اكتب بريد حساب Google الذي سجّلت الدخول به للتو.</string>
+    <string name="sign_in_failed">تعذّر تسجيل الدخول: %1$s</string>
+    <string name="sign_in_retry">حاول مرة أخرى</string>
+
+    <!-- Discover -->
+    <string name="discover_title">اكتشف</string>
+    <string name="discover_apps">تطبيقات</string>
+    <string name="discover_games">ألعاب</string>
+    <string name="discover_family">العائلة</string>
+
+    <!-- Search -->
+    <string name="search_hint">ابحث عن تطبيق أو لعبة</string>
+    <string name="search_empty">لا توجد نتائج لـ \"%1$s\"</string>
+    <string name="search_start">ابدأ بكتابة اسم تطبيق</string>
+    <string name="load_more">عرض المزيد</string>
+
+    <!-- Details -->
+    <string name="details_install">تثبيت</string>
+    <string name="details_update">تحديث</string>
+    <string name="details_open">فتح</string>
+    <string name="details_buy">شراء %1$s</string>
+    <string name="details_cancel">إلغاء</string>
+    <string name="details_resolving">جارٍ التحضير…</string>
+    <string name="details_installing">جارٍ التثبيت…</string>
+    <string name="details_about">عن التطبيق</string>
+    <string name="details_whats_new">ما الجديد</string>
+    <string name="details_rating">التقييم</string>
+    <string name="details_downloads">التنزيلات</string>
+    <string name="details_size">الحجم</string>
+    <string name="details_version">الإصدار</string>
+    <string name="details_updated">آخر تحديث</string>
+    <string name="details_ads">يحتوي على إعلانات</string>
+    <string name="details_iap">مشتريات داخل التطبيق</string>
+    <string name="details_permissions">الأذونات (%1$d)</string>
+    <string name="details_unavailable">هذا التطبيق غير متاح لجهازك أو بلدك</string>
+    <string name="details_buy_web_note">سيُفتح موقع Google Play لإتمام الشراء بنفس الحساب، ثم ارجع إلى سحاب للتثبيت.</string>
+    <string name="details_buy_needs_account">سجّل الدخول بالحساب الذي ستشتري به أولاً.</string>
+    <string name="details_failed">فشل التثبيت: %1$s</string>
+    <string name="details_show_more">المزيد</string>
+    <string name="details_show_less">أقل</string>
+
+    <!-- My apps -->
+    <string name="my_apps_title">تطبيقاتي</string>
+    <string name="tab_updates">التحديثات</string>
+    <string name="tab_installed">المثبّتة</string>
+    <string name="tab_library">مكتبتي</string>
+    <string name="updates_none">كل تطبيقاتك محدّثة</string>
+    <string name="updates_all">تحديث الكل (%1$d)</string>
+    <string name="installed_none">لا توجد تطبيقات مثبّتة</string>
+    <string name="library_none">مكتبتك فارغة</string>
+    <string name="library_needs_account">سجّل الدخول لترى التطبيقات التي اشتريتها أو ثبّتها من قبل.</string>
+
+    <!-- Account -->
+    <string name="account_title">الحساب</string>
+    <string name="account_anonymous">تتصفّح بدون حساب</string>
+    <string name="account_anonymous_body">تقدر تثبّت التطبيقات المجانية. للمكتبة والتطبيقات المدفوعة سجّل الدخول.</string>
+    <string name="account_accounts">حساباتك</string>
+    <string name="account_add">إضافة حساب Google</string>
+    <string name="account_use_anonymous">التصفّح بدون حساب</string>
+    <string name="account_remove">إزالة</string>
+    <string name="account_active">نشط</string>
+    <string name="account_payments">الدفع</string>
+    <string name="account_payments_microg">الدفع عبر microG: متاح ✓</string>
+    <string name="account_payments_web">الدفع عبر موقع Google Play (microG غير مُعدّ بعد)</string>
+    <string name="account_about">عن سحاب</string>
+    <string name="account_about_body">سحاب متجر مستقل يستخدم مكتبة gplayapi مفتوحة المصدر من Aurora OSS. لا علاقة له بشركة Google.</string>
+
+    <!-- Common -->
+    <string name="retry">إعادة المحاولة</string>
+    <string name="sign_in">تسجيل الدخول</string>
+    <string name="free">مجاني</string>
+    <string name="error_network">لا يوجد اتصال بالإنترنت</string>
+    <string name="error_rate_limited">طلبات كثيرة، انتظر قليلاً ثم حاول</string>
+    <string name="error_needs_account">هذه الميزة تحتاج تسجيل الدخول</string>
+    <string name="error_not_found">التطبيق غير موجود</string>
+    <string name="error_not_purchased">لم تشترِ هذا التطبيق بهذا الحساب</string>
+    <string name="error_generic">حدث خطأ: %1$s</string>
+</resources>

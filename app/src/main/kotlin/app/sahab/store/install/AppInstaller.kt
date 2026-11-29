@@ -1,0 +1,86 @@
+package app.sahab.store.install
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Installs one APK or a set of split APKs in a single PackageInstaller session. The system
+ * shows its own confirmation; the result comes back to [InstallResultReceiver].
+ */
+class AppInstaller(private val context: Context) {
+
+    sealed interface Result {
+        data object Success : Result
+        data class Failure(val message: String) : Result
+    }
+
+    suspend fun install(packageName: String, apks: List<File>): Result = withContext(Dispatchers.IO) {
+        require(apks.isNotEmpty()) { "No APKs to install" }
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+        }
+        val sessionId = installer.createSession(params)
+        val result = CompletableDeferred<Result>()
+        pending[sessionId] = result
+        try {
+            installer.openSession(sessionId).use { session ->
+                apks.forEach { apk ->
+                    session.openWrite(apk.name, 0, apk.length()).use { out ->
+                        apk.inputStream().use { it.copyTo(out) }
+                        session.fsync(out)
+                    }
+                }
+                val intent = Intent(context, InstallResultReceiver::class.java).putExtra(EXTRA_SESSION, sessionId)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val callback = PendingIntent.getBroadcast(context, sessionId, intent, flags)
+                session.commit(callback.intentSender)
+            }
+            result.await()
+        } catch (e: Exception) {
+            pending.remove(sessionId)
+            runCatching { installer.abandonSession(sessionId) }
+            Result.Failure(e.message ?: e.toString())
+        }
+    }
+
+    internal companion object {
+        const val EXTRA_SESSION = "app.sahab.store.extra.SESSION"
+        val pending = java.util.concurrent.ConcurrentHashMap<Int, CompletableDeferred<Result>>()
+    }
+}
+
+class InstallResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val sessionId = intent.getIntExtra(AppInstaller.EXTRA_SESSION, -1)
+        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
+                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
+            }
+            PackageInstaller.STATUS_SUCCESS ->
+                AppInstaller.pending.remove(sessionId)?.complete(AppInstaller.Result.Success)
+            else -> {
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
+                AppInstaller.pending.remove(sessionId)?.complete(AppInstaller.Result.Failure(message))
+            }
+        }
+    }
+}
