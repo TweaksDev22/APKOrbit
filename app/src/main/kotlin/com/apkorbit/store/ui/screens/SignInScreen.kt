@@ -40,7 +40,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -139,8 +138,8 @@ fun SignInScreen(onDone: () -> Unit, onCancel: (() -> Unit)? = null) {
 
     Box(Modifier.fillMaxSize().background(OrbitColors.Sky)) {
         Box(
-            Modifier.align(Alignment.TopCenter).padding(top = 70.dp).size(240.dp)
-                .blur(90.dp).clip(CircleShape).background(OrbitColors.Accent),
+            Modifier.align(Alignment.TopCenter).padding(top = 20.dp).size(340.dp)
+                .background(OrbitColors.Glow, CircleShape),
         )
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()

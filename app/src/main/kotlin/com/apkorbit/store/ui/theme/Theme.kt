@@ -1,6 +1,7 @@
 package com.apkorbit.store.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -32,6 +33,8 @@ object OrbitColors {
 
     val Sky = Brush.verticalGradient(listOf(Color(0xFF0F1A3A), Night))
     val Accent = Brush.linearGradient(listOf(Blue, Teal))
+    /** Soft halo; a gradient instead of Modifier.blur, which does nothing before Android 12. */
+    val Glow = Brush.radialGradient(listOf(Teal.copy(alpha = 0.35f), Blue.copy(alpha = 0.18f), Color.Transparent))
 }
 
 private val scheme = darkColorScheme(
@@ -72,6 +75,9 @@ private val shapes = Shapes(
 @Composable
 fun OrbitTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
+        MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes) {
+            // Gives every Text the light default color, not Material's fallback black.
+            CompositionLocalProvider(LocalContentColor provides OrbitColors.Text, content = content)
+        }
     }
 }
