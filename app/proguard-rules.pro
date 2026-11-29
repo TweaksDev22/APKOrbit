@@ -2,7 +2,7 @@
 -keep class com.aurora.gplayapi.** { *; }
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 -keepattributes *Annotation*, InnerClasses
--keepclassmembers class app.sahab.store.** {
+-keepclassmembers class com.apkorbit.store.** {
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }

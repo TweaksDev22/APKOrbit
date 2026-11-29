@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "sahab-store"
+rootProject.name = "apkorbit"
 include(":app")

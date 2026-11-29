@@ -1,0 +1,188 @@
+package com.apkorbit.store.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.apkorbit.store.R
+import com.apkorbit.store.ui.screens.AccountScreen
+import com.apkorbit.store.ui.screens.DetailsScreen
+import com.apkorbit.store.ui.screens.DiscoverScreen
+import com.apkorbit.store.ui.screens.MyAppsScreen
+import com.apkorbit.store.ui.screens.SearchScreen
+import com.apkorbit.store.ui.screens.SignInScreen
+import com.apkorbit.store.ui.theme.OrbitColors
+import kotlinx.coroutines.flow.Flow
+
+object Routes {
+    /** First screen, and where the app returns whenever no account is active. */
+    const val SIGN_IN = "sign_in"
+    /** "Add account" from the Account tab: same screen, with a way back. */
+    const val ADD_ACCOUNT = "add_account"
+    const val DISCOVER = "discover"
+    const val SEARCH = "search"
+    const val MY_APPS = "my_apps"
+    const val ACCOUNT = "account"
+    const val DETAILS = "app/{pkg}"
+    fun details(pkg: String) = "app/$pkg"
+}
+
+private data class Tab(val route: String, val label: Int, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.DISCOVER, R.string.nav_discover, Icons.Rounded.Explore),
+    Tab(Routes.SEARCH, R.string.nav_search, Icons.Rounded.Search),
+    Tab(Routes.MY_APPS, R.string.nav_my_apps, Icons.Rounded.Apps),
+    Tab(Routes.ACCOUNT, R.string.nav_account, Icons.Rounded.AccountCircle),
+)
+
+/** [deepLinks] emits package names from market:// and play.google.com links. */
+@Composable
+fun OrbitNavHost(deepLinks: Flow<String>) {
+    val nav = rememberNavController()
+    val g = graph
+    val start = remember { if (g.accounts.active.value != null) Routes.DISCOVER else Routes.SIGN_IN }
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val active by g.accounts.active.collectAsState()
+
+    // Always signed in: losing the active account (removed, or microG revoked it) goes back to sign-in.
+    LaunchedEffect(active == null) {
+        val current = nav.currentDestination?.route ?: return@LaunchedEffect
+        if (active == null && current != Routes.SIGN_IN) {
+            nav.navigate(Routes.SIGN_IN) { popUpTo(0) { inclusive = true } }
+        }
+    }
+    // Room under the floating bar so lists can scroll their last item above it.
+    val barSpace = PaddingValues(bottom = 96.dp)
+
+    LaunchedEffect(Unit) {
+        deepLinks.collect { if (g.accounts.active.value != null) nav.navigate(Routes.details(it)) }
+    }
+
+    Box(Modifier.fillMaxSize().background(OrbitColors.Night)) {
+        NavHost(nav, startDestination = start, modifier = Modifier.fillMaxSize()) {
+            composable(Routes.SIGN_IN) {
+                SignInScreen(onDone = { nav.navigate(Routes.DISCOVER) { popUpTo(0) { inclusive = true } } })
+            }
+            composable(Routes.ADD_ACCOUNT) {
+                SignInScreen(onDone = { nav.popBackStack() }, onCancel = { nav.popBackStack() })
+            }
+            composable(Routes.DISCOVER) { DiscoverScreen(onApp = { nav.navigate(Routes.details(it)) }, contentPadding = barSpace) }
+            composable(Routes.SEARCH) { SearchScreen(onApp = { nav.navigate(Routes.details(it)) }, contentPadding = barSpace) }
+            composable(Routes.MY_APPS) {
+                MyAppsScreen(onApp = { nav.navigate(Routes.details(it)) }, onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) }, contentPadding = barSpace)
+            }
+            composable(Routes.ACCOUNT) { AccountScreen(onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) }, contentPadding = barSpace) }
+            composable(Routes.DETAILS, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) { e ->
+                DetailsScreen(
+                    packageName = e.arguments?.getString("pkg").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) },
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = tabs.any { it.route == route },
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            PillBar(current = route, nav = nav)
+        }
+    }
+}
+
+/** APKOrbit's floating capsule navigation bar. */
+@Composable
+private fun PillBar(current: String?, nav: NavHostController) {
+    Row(
+        Modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .fillMaxWidth()
+            .height(66.dp)
+            .shadow(24.dp, CircleShape, ambientColor = OrbitColors.Blue, spotColor = OrbitColors.Blue)
+            .clip(CircleShape)
+            .background(OrbitColors.Card.copy(alpha = 0.96f))
+            .border(1.dp, OrbitColors.Stroke, CircleShape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { tab ->
+            val selected = tab.route == current
+            val scale by animateFloatAsState(if (selected) 1f else 0.92f, label = "tab")
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .then(if (selected) Modifier.background(OrbitColors.Accent) else Modifier)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        if (!selected) {
+                            nav.navigate(tab.route) {
+                                popUpTo(Routes.DISCOVER) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    }
+                    .graphicsLayer { scaleX = scale; scaleY = scale },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                val tint = if (selected) OrbitColors.Night else OrbitColors.TextDim
+                Icon(tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, color = tint)
+            }
+        }
+    }
+}

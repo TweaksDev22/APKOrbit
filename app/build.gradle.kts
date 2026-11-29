@@ -15,11 +15,11 @@ kotlin {
 }
 
 android {
-    namespace = "app.sahab.store"
+    namespace = "com.apkorbit.store"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.sahab.store"
+        applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -67,6 +67,4 @@ dependencies {
     implementation(libs.coil.network.okhttp)
 
     testImplementation(libs.kotlin.test)
-    testImplementation(libs.okhttp.mockwebserver)
-    testImplementation(libs.kotlinx.coroutines.test)
 }

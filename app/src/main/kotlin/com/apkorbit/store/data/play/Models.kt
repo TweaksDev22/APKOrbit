@@ -1,0 +1,96 @@
+package com.apkorbit.store.data.play
+
+/**
+ * UI-facing models. Screens never see gplayapi types directly, so a library upgrade only
+ * touches [PlayMapper].
+ */
+data class AppSummary(
+    val packageName: String,
+    val name: String,
+    val developer: String,
+    val iconUrl: String,
+    val rating: Float,
+    val isFree: Boolean,
+    val price: String,
+)
+
+data class AppDetails(
+    val summary: AppSummary,
+    val versionName: String,
+    val versionCode: Long,
+    val offerType: Int,
+    val sizeBytes: Long,
+    val downloads: String,
+    val ratingCount: Long,
+    val shortDescription: String,
+    val description: String,
+    val whatsNew: String,
+    val updatedOn: String,
+    val screenshots: List<String>,
+    val coverUrl: String,
+    val containsAds: Boolean,
+    val inAppPurchases: Boolean,
+    val permissions: List<String>,
+    val shareUrl: String,
+    /** False when Play restricts the app for this device or country: delivery would refuse it. */
+    val installable: Boolean,
+)
+
+data class AppSection(
+    val id: String,
+    val title: String,
+    val apps: List<AppSummary>,
+)
+
+data class SearchPage(
+    val apps: List<AppSummary>,
+    /** Opaque; pass back to [PlayStoreRepository.searchMore]. Null when there are no more pages. */
+    val next: SearchCursor?,
+)
+
+/** Wraps gplayapi's cursor so screens can hold it without importing the library. */
+class SearchCursor internal constructor(internal val value: com.aurora.gplayapi.model.BundleCursor)
+
+data class InstalledPackage(
+    val packageName: String,
+    val versionCode: Long,
+)
+
+data class AppUpdate(
+    val app: AppSummary,
+    val installedVersionCode: Long,
+    val newVersionCode: Long,
+    val newVersionName: String,
+    val offerType: Int,
+    val downloadBytes: Long,
+    val changes: String,
+)
+
+data class DownloadFile(
+    val name: String,
+    val url: String,
+    val size: Long,
+    val sha256: String,
+    val sha1: String,
+    val kind: Kind,
+) {
+    enum class Kind { BASE, SPLIT, OBB, OTHER }
+}
+
+data class Profile(
+    val name: String,
+    val email: String,
+    val avatarUrl: String,
+)
+
+/** Failures screens can explain to the user; everything else is [Other]. */
+sealed class StoreError(message: String, cause: Throwable? = null) : Exception(message, cause) {
+    class NeedsAccount(feature: String) : StoreError("Needs a Google account: $feature")
+    class NotPurchased(val packageName: String) : StoreError("Not purchased: $packageName")
+    class NotFound : StoreError("Not found")
+    class Unavailable(reason: String) : StoreError(reason)
+    class RateLimited : StoreError("Rate limited")
+    class SignInFailed(reason: String, cause: Throwable? = null) : StoreError(reason, cause)
+    class Network(cause: Throwable) : StoreError(cause.message ?: "Network error", cause)
+    class Other(cause: Throwable) : StoreError(cause.message ?: cause.toString(), cause)
+}
