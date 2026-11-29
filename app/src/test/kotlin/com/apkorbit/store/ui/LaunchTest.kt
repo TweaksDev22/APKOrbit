@@ -53,6 +53,18 @@ class LaunchTest {
         }
     }
 
+    @Test
+    fun rendersLauncherIcon() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val icon = context.getDrawable(com.apkorbit.store.R.mipmap.ic_launcher)!!
+        val bitmap = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, 432, 432)
+        icon.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("icon.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     private fun launch(block: (Activity) -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.waitForIdle()

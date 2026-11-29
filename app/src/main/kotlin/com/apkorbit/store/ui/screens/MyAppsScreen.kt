@@ -47,6 +47,7 @@ import com.apkorbit.store.ui.components.formatBytes
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,7 +100,7 @@ fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: 
     val active by g.accounts.active.collectAsState()
     LaunchedEffect(active?.email) { vm.refreshLibrary() }
 
-    Column(Modifier.fillMaxSize().background(OrbitColors.Sky).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text(stringResource(R.string.my_apps_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(20.dp, 16.dp))
         val titles = listOf(R.string.tab_updates, R.string.tab_installed, R.string.tab_library)
         PrimaryTabRow(

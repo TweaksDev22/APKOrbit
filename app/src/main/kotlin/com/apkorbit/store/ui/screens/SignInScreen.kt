@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,12 +58,16 @@ import com.apkorbit.store.ui.components.Loading
 import com.apkorbit.store.ui.components.errorText
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.OrbitMark
+import com.apkorbit.store.ui.theme.glass
 import kotlinx.coroutines.launch
 
 class SignInViewModel(private val app: AppGraph) : ViewModel() {
     sealed interface Step {
         data object Idle : Step
         data class Working(val email: String?) : Step
+        /** microG could not issue the Play token: confirm once on Google's own sign-in page. */
+        data class Confirm(val email: String) : Step
         data class Failed(val error: Throwable) : Step
         data object Done : Step
     }
@@ -78,14 +81,41 @@ class SignInViewModel(private val app: AppGraph) : ViewModel() {
         microgInstalled = app.microg.isInstalled()
     }
 
-    /** Sign in with an account that already exists in microG (picked or saved). */
+    /** An account picked from microG, or one signed in to APKOrbit before. */
     fun signIn(activity: Activity, email: String) {
         if (step is Step.Working) return
+        if (app.accounts.accounts.value.any { it.email == email }) {
+            app.accounts.switchTo(email)
+            app.refreshActiveAccount()
+            step = Step.Done
+            return
+        }
         step = Step.Working(email)
         viewModelScope.launch {
             step = try {
                 val token = app.microg.playToken(email, activity)
                 app.accounts.add(app.store.signIn(email, token))
+                Step.Done
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: android.accounts.OperationCanceledException) {
+                Step.Idle
+            } catch (e: Exception) {
+                // Stock microG asks Google with APKOrbit's own signature, which Google refuses
+                // (UNREGISTERED_ON_API_CONSOLE). Fall back to a one-time confirmation.
+                Step.Confirm(email)
+            }
+        }
+    }
+
+    /** Google's sign-in page set its `oauth_token` cookie. */
+    fun onGoogleCookie(pickedEmail: String, pageEmail: String?, cookie: String) {
+        if (step !is Step.Confirm) return
+        val email = pageEmail?.takeIf { '@' in it } ?: pickedEmail
+        step = Step.Working(email)
+        viewModelScope.launch {
+            step = try {
+                app.accounts.add(app.store.signInWithGoogleCookie(email, cookie))
                 Step.Done
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -106,13 +136,15 @@ class SignInViewModel(private val app: AppGraph) : ViewModel() {
                 signIn(activity, email)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: android.accounts.OperationCanceledException) {
+                step = Step.Idle
             } catch (e: Exception) {
                 step = Step.Failed(e)
             }
         }
     }
 
-    fun dismissError() {
+    fun cancelConfirm() {
         step = Step.Idle
     }
 }
@@ -136,11 +168,16 @@ fun SignInScreen(onDone: () -> Unit, onCancel: (() -> Unit)? = null) {
 
     if (vm.step == SignInViewModel.Step.Done) LaunchedEffect(Unit) { onDone() }
 
-    Box(Modifier.fillMaxSize().background(OrbitColors.Sky)) {
-        Box(
-            Modifier.align(Alignment.TopCenter).padding(top = 20.dp).size(340.dp)
-                .background(OrbitColors.Glow, CircleShape),
+    (vm.step as? SignInViewModel.Step.Confirm)?.let { confirm ->
+        ConfirmWithGoogle(
+            email = confirm.email,
+            onCookie = { pageEmail, cookie -> vm.onGoogleCookie(confirm.email, pageEmail, cookie) },
+            onCancel = vm::cancelConfirm,
         )
+        return
+    }
+
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(24.dp),
@@ -235,20 +272,15 @@ fun SignInScreen(onDone: () -> Unit, onCancel: (() -> Unit)? = null) {
 
 @Composable
 private fun OrbitLogo() {
-    Box(
-        Modifier.size(116.dp).clip(CircleShape).background(OrbitColors.Card)
-            .border(2.dp, OrbitColors.Accent, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Public, null, tint = OrbitColors.Teal, modifier = Modifier.size(64.dp))
+    Box(Modifier.size(150.dp).glass(CircleShape, strong = true), contentAlignment = Alignment.Center) {
+        OrbitMark(Modifier.size(150.dp))
     }
 }
 
 @Composable
 private fun SavedAccount(account: StoredAccount, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(OrbitColors.Card)
-            .border(1.dp, OrbitColors.Stroke, MaterialTheme.shapes.medium)
+        Modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -267,7 +299,7 @@ private fun SavedAccount(account: StoredAccount, onClick: () -> Unit) {
 @Composable
 private fun MicrogMissing(onDownload: () -> Unit, onRetry: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(OrbitColors.Card).padding(20.dp),
+        Modifier.fillMaxWidth().glass(MaterialTheme.shapes.large).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.microg_missing_title), style = MaterialTheme.typography.titleMedium)
@@ -279,3 +311,66 @@ private fun MicrogMissing(onDownload: () -> Unit, onRetry: () -> Unit) {
         GhostButton(stringResource(R.string.microg_retry), onRetry, Modifier.fillMaxWidth())
     }
 }
+
+/**
+ * Google's EmbeddedSetup page, the same sign-in Android shows when adding an account. The password
+ * goes to Google only; APKOrbit just reads the `oauth_token` cookie the page sets at the end.
+ */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun ConfirmWithGoogle(email: String, onCookie: (pageEmail: String?, cookie: String) -> Unit, onCancel: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onCancel)
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp).glass(MaterialTheme.shapes.medium).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.confirm_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.confirm_body, email), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            }
+            Text(
+                stringResource(R.string.details_cancel),
+                color = OrbitColors.Teal,
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onCancel).padding(8.dp),
+            )
+        }
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large),
+            factory = { ctx ->
+                val cookies = android.webkit.CookieManager.getInstance()
+                cookies.removeAllCookies(null)
+                android.webkit.WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                    var delivered = false
+                    webViewClient = object : android.webkit.WebViewClient() {
+                        override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                            if (delivered) return
+                            val cookie = cookies.getCookie("https://accounts.google.com")
+                                ?.split(';')?.map { it.trim() }
+                                ?.firstOrNull { it.startsWith("oauth_token=") }
+                                ?.substringAfter('=')
+                                ?: return
+                            delivered = true
+                            view.evaluateJavascript(EMAIL_JS) { raw -> onCookie(raw?.trim('"')?.takeIf { it != "null" }, cookie) }
+                        }
+                    }
+                    loadUrl("https://accounts.google.com/EmbeddedSetup")
+                }
+            },
+        )
+    }
+}
+
+/** Best effort: the address of the account that just signed in, if the page shows it. */
+private const val EMAIL_JS = """
+(function() {
+  var el = document.querySelector('[data-email]');
+  if (el) return el.getAttribute('data-email');
+  el = document.getElementById('profileIdentifier');
+  if (el) return el.textContent;
+  return null;
+})();
+"""

@@ -37,6 +37,7 @@ class PlayStoreRepository(
     private val accounts: AccountSource,
     private val locale: () -> Locale = { Locale.getDefault() },
     private val device: DeviceProfile = DeviceRegistry.default,
+    private val exchanger: AasTokenExchanger = AasTokenExchanger(http),
 ) {
     private val engine = OkHttpEngine(http)
 
@@ -158,7 +159,16 @@ class PlayStoreRepository(
      * for the Play scope; gplayapi uses it as given ([TokenType.AUTH]) after device checkin.
      */
     suspend fun signIn(email: String, playToken: String): StoredAccount = call {
-        StoredAccount(email = email, session = mint(email, playToken))
+        StoredAccount(email = email, session = mint(email, playToken, TokenType.AUTH))
+    }
+
+    /**
+     * The one-time confirmation path: [oauthToken] is the cookie Google's sign-in page sets.
+     * It is exchanged for a long-lived AAS token, which mints this and every later session.
+     */
+    suspend fun signInWithGoogleCookie(email: String, oauthToken: String): StoredAccount = call {
+        val aas = exchanger.exchange(email, oauthToken, locale())
+        StoredAccount(email = email, session = mint(email, aas, TokenType.AAS), aasToken = aas)
     }
 
     /**
@@ -170,8 +180,12 @@ class PlayStoreRepository(
         withContext(Dispatchers.IO) {
             try {
                 if (sessionFactory.validate(account.session, expectedDevice = device)) return@withContext true
-                val token = freshToken() ?: return@withContext false
-                accounts.replaceSession(account.email, mint(account.email, token))
+                val session = if (account.aasToken != null) {
+                    mint(account.email, account.aasToken, TokenType.AAS)
+                } else {
+                    mint(account.email, freshToken() ?: return@withContext false, TokenType.AUTH)
+                }
+                accounts.replaceSession(account.email, session)
                 true
             } catch (e: CancellationException) {
                 throw e
@@ -182,11 +196,11 @@ class PlayStoreRepository(
             }
         }
 
-    private suspend fun mint(email: String, playToken: String): AuthenticatedSession =
+    private suspend fun mint(email: String, token: String, type: TokenType): AuthenticatedSession =
         sessionFactory.authenticate(
             email = email,
-            token = playToken,
-            tokenType = TokenType.AUTH,
+            token = token,
+            tokenType = type,
             device = device,
             locale = locale(),
         )

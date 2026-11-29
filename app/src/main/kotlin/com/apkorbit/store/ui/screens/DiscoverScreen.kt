@@ -37,6 +37,7 @@ import com.apkorbit.store.ui.components.SectionRow
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
 import com.aurora.gplayapi.model.ContentType
 import kotlinx.coroutines.launch
 
@@ -71,7 +72,7 @@ class DiscoverViewModel(private val app: AppGraph) : ViewModel() {
 fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
     val g = graph
     val vm = viewModel { DiscoverViewModel(g) }
-    Box(Modifier.fillMaxSize().background(OrbitColors.Sky)) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
             item {
                 Text(
@@ -105,7 +106,7 @@ private fun TypeChip(text: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) OrbitColors.Night else OrbitColors.Text,
         modifier = Modifier
             .clip(CircleShape)
-            .then(if (selected) Modifier.background(OrbitColors.Accent) else Modifier.background(OrbitColors.Card))
+            .then(if (selected) Modifier.background(OrbitColors.Accent) else Modifier.glass(CircleShape))
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp),
     )

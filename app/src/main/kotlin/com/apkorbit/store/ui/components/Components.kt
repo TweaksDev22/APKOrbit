@@ -44,6 +44,8 @@ import com.apkorbit.store.data.play.AppSection
 import com.apkorbit.store.data.play.AppSummary
 import com.apkorbit.store.data.play.StoreError
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
+import com.apkorbit.store.ui.theme.Glass
 import coil3.compose.AsyncImage
 import java.util.Locale
 
@@ -57,8 +59,8 @@ fun AppIcon(url: String, size: Dp, modifier: Modifier = Modifier) {
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(OrbitColors.CardHigh)
-            .border(1.dp, OrbitColors.Stroke, shape),
+            .background(Glass.Solid)
+            .border(1.dp, Glass.Rim, shape),
     )
 }
 
@@ -164,8 +166,7 @@ fun GlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .clip(CircleShape)
-            .border(1.dp, OrbitColors.Stroke, CircleShape)
+            .glass(CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
@@ -220,9 +221,7 @@ fun Chip(text: String, modifier: Modifier = Modifier, color: Color = OrbitColors
         style = MaterialTheme.typography.labelMedium,
         color = color,
         modifier = modifier
-            .clip(CircleShape)
-            .background(OrbitColors.Card)
-            .border(1.dp, OrbitColors.Stroke, CircleShape)
+            .glass(CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }

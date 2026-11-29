@@ -64,6 +64,7 @@ import com.apkorbit.store.ui.components.formatBytes
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
 import coil3.compose.AsyncImage
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -114,7 +115,7 @@ fun DetailsScreen(packageName: String, onBack: () -> Unit, onSignIn: () -> Unit)
     val vm = viewModel(key = packageName) { DetailsViewModel(g, packageName) }
     val context = LocalContext.current
 
-    Column(Modifier.fillMaxSize().background(OrbitColors.Sky)) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) }
             Spacer(Modifier.weight(1f))
@@ -158,7 +159,7 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
         // Stats strip
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp)
-                .clip(MaterialTheme.shapes.medium).background(OrbitColors.Card).padding(vertical = 12.dp),
+                .glass(MaterialTheme.shapes.medium).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             Stat(if (app.summary.rating > 0) String.format(Locale.US, "%.1f ★", app.summary.rating) else "—", stringResource(R.string.details_rating))
@@ -182,7 +183,7 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
                         model = url,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.height(220.dp).width(124.dp).clip(MaterialTheme.shapes.medium).background(OrbitColors.Card),
+                        modifier = Modifier.height(220.dp).width(124.dp).glass(MaterialTheme.shapes.medium),
                     )
                 }
             }
@@ -256,9 +257,9 @@ private fun Progress(label: String, progress: Float?, onCancel: (() -> Unit)?) {
             }
         }
         if (progress == null) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small), color = OrbitColors.Teal, trackColor = OrbitColors.Card)
+            LinearProgressIndicator(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small), color = OrbitColors.Teal, trackColor = OrbitColors.Stroke)
         } else {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small), color = OrbitColors.Teal, trackColor = OrbitColors.Card)
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small), color = OrbitColors.Teal, trackColor = OrbitColors.Stroke)
         }
     }
 }

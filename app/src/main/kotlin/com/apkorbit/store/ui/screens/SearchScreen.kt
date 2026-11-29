@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -58,6 +59,7 @@ import com.apkorbit.store.ui.components.Message
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -138,7 +140,7 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { if (vm.results == null) focus.requestFocus() }
 
-    Column(Modifier.fillMaxSize().background(OrbitColors.Sky).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
             value = vm.query,
             onValueChange = vm::onQueryChange,
@@ -152,10 +154,10 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(); vm.submit() }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = OrbitColors.Card,
-                unfocusedContainerColor = OrbitColors.Card,
+                focusedContainerColor = Color.White.copy(alpha = 0.10f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.07f),
                 focusedBorderColor = OrbitColors.Teal,
-                unfocusedBorderColor = OrbitColors.Stroke,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
             ),
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
         )

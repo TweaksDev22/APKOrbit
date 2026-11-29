@@ -18,6 +18,8 @@
     <string name="sign_in_working">جارٍ ربط الحساب…</string>
     <string name="sign_in_working_as">جارٍ تسجيل الدخول بـ %1$s…</string>
     <string name="sign_in_failed">تعذّر تسجيل الدخول: %1$s</string>
+    <string name="confirm_title">تأكيد الحساب مع Google (مرة واحدة)</string>
+    <string name="confirm_body">سجّل الدخول بـ %1$s في صفحة Google. بعدها يتجدّد الدخول تلقائياً.</string>
     <string name="microg_missing_title">microG غير مثبّت</string>
     <string name="microg_missing_body">يحتاج APKOrbit إلى microG (GmsCore) لإدارة حسابات Google. ثبّته ثم ارجع واضغط \"تحقّق مرة أخرى\".</string>
     <string name="microg_download">تنزيل microG</string>

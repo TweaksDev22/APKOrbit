@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -57,7 +58,9 @@ import com.apkorbit.store.ui.screens.DiscoverScreen
 import com.apkorbit.store.ui.screens.MyAppsScreen
 import com.apkorbit.store.ui.screens.SearchScreen
 import com.apkorbit.store.ui.screens.SignInScreen
+import com.apkorbit.store.ui.theme.OrbitBackground
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
 import kotlinx.coroutines.flow.Flow
 
 object Routes {
@@ -106,7 +109,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
         deepLinks.collect { if (g.accounts.active.value != null) nav.navigate(Routes.details(it)) }
     }
 
-    Box(Modifier.fillMaxSize().background(OrbitColors.Night)) {
+    OrbitBackground {
         NavHost(nav, startDestination = start, modifier = Modifier.fillMaxSize()) {
             composable(Routes.SIGN_IN) {
                 SignInScreen(onDone = { nav.navigate(Routes.DISCOVER) { popUpTo(0) { inclusive = true } } })
@@ -149,10 +152,9 @@ private fun PillBar(current: String?, nav: NavHostController) {
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .fillMaxWidth()
             .height(66.dp)
-            .shadow(24.dp, CircleShape, ambientColor = OrbitColors.Blue, spotColor = OrbitColors.Blue)
-            .clip(CircleShape)
-            .background(OrbitColors.Card.copy(alpha = 0.96f))
-            .border(1.dp, OrbitColors.Stroke, CircleShape)
+            .shadow(28.dp, CircleShape, ambientColor = OrbitColors.Blue, spotColor = OrbitColors.Teal)
+            .background(Color(0xE0101833), CircleShape) // keeps labels readable over scrolling content
+            .glass(CircleShape, strong = true)
             .padding(6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,

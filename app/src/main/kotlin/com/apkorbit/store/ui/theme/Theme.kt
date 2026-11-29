@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 
 /** APKOrbit's own night palette: deep navy sky, electric blue and a teal "cloud" glow. */
 object OrbitColors {
-    val Night = Color(0xFF070B18)
+    val Night = Color(0xFF060A1A)
     val Deep = Color(0xFF0D1426)
     val Card = Color(0xFF141D35)
     val CardHigh = Color(0xFF1B2644)
@@ -28,6 +28,7 @@ object OrbitColors {
     val Teal = Color(0xFF2EE6C5)
     val Text = Color(0xFFEAF0FF)
     val TextDim = Color(0xFF9AA6C7)
+    val Violet = Color(0xFF8B5CF6)
     val Star = Color(0xFFFFC857)
     val Danger = Color(0xFFFF6B81)
 

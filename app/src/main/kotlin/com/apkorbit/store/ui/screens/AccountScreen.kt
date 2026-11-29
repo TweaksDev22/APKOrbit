@@ -44,6 +44,7 @@ import com.apkorbit.store.billing.PurchaseBridge
 import com.apkorbit.store.data.play.StoredAccount
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.theme.OrbitColors
+import com.apkorbit.store.ui.theme.glass
 import coil3.compose.AsyncImage
 
 @Composable
@@ -54,7 +55,7 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
     val paymentRoute = remember { g.purchases.availableRoute() }
 
     Column(
-        Modifier.fillMaxSize().background(OrbitColors.Sky).statusBarsPadding()
+        Modifier.fillMaxSize().statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp),
     ) {
@@ -62,8 +63,7 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
 
         // Hero card for the active identity
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(MaterialTheme.shapes.large)
-                .background(OrbitColors.Card).border(1.dp, OrbitColors.Stroke, MaterialTheme.shapes.large).padding(20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large, strong = true).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val a = active
