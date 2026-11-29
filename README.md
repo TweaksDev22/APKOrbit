@@ -84,8 +84,7 @@ Highlights:
 - **Recommendations:** "Because you installed …" sections based on your apps.
 - **Search** with suggestions, voice search and paging.
 - **App pages:**
-  - Promo video in the page (muted autoplay on Wi-Fi, full screen), and a full-screen
-    screenshot viewer with swipe, pinch and double-tap zoom.
+  - A full-screen screenshot viewer with swipe, pinch and double-tap zoom.
   - Ratings histogram, reviews with developer replies, and writing, editing or deleting your
     own review.
   - Google Play's Data safety report, permissions, similar apps, the developer page, and
@@ -209,7 +208,7 @@ Every download and update goes through these checks:
 ## Privacy
 
 - **No analytics, ads or tracking**, and no servers of its own. APKOrbit talks only to Google
-  Play (to browse and download), to YouTube (for promo videos you play), and to GitHub (to check
+  Play (to browse and download) and to GitHub (to check
   for its own updates).
 - **Account tokens and settings** stay in APKOrbit's private storage on your device.
 - **Bug reports** are filed by you on GitHub; nothing is sent automatically.
@@ -298,10 +297,6 @@ supported way to let a trusted store use that identity, and you see it once per 
 **Downloads stop when I leave the app.**
 Turn on **Run in the background without limits** in Settings. On EasyAbroad, also allow
 APKOrbit to run in the background in its own settings.
-
-**The promo video doesn't play.**
-Use the **YouTube ↗** button in the corner of the video to open it in YouTube. Some
-environments block embedded players.
 
 ## License and credits
 

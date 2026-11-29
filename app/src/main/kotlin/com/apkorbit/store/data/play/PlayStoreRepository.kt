@@ -313,14 +313,6 @@ class PlayStoreRepository(
         )
     }
 
-    /** The app's promo video link (YouTube), from the full details page; needs the account. */
-    @Suppress("DEPRECATION")
-    suspend fun trailer(packageName: String): String? = call {
-        if (!isSignedIn) return@call null
-        val app = play.apps.fdfeDetails(packageName)
-        app.trailerUrl.ifBlank { app.videoArtwork.url }.ifBlank { null }
-    }
-
     suspend fun profile(): Profile? = call {
         if (!isSignedIn) return@call null
         play.profile.me()?.let { Profile(it.name, it.email, it.artwork.url) }

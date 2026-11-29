@@ -104,8 +104,6 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         private set
     var related by mutableStateOf<List<com.apkorbit.store.data.play.AppSection>>(emptyList())
         private set
-    var trailer by mutableStateOf<String?>(null)
-        private set
     var reviewSummary by mutableStateOf<com.apkorbit.store.data.play.ReviewSummary.Summary?>(null)
         private set
     val watched = app.local.watched
@@ -168,7 +166,6 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
                     reviewSummary = com.apkorbit.store.data.play.ReviewSummary.of(page)
                 }
                 launch { related = runCatching { app.store.related(packageName) }.getOrDefault(emptyList()) }
-                launch { trailer = runCatching { app.store.trailer(packageName) }.getOrNull() }
             }
         }
     }
@@ -273,14 +270,6 @@ private fun Details(
             .navigationBarsPadding()
             .padding(bottom = 24.dp),
     ) {
-        // Promo video banner, as on Google Play
-        vm.trailer?.let { url ->
-            com.apkorbit.store.ui.components.TrailerPlayer(
-                url, app.coverUrl.ifBlank { app.screenshots.firstOrNull().orEmpty() },
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            )
-        }
-
         // Header
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             // The icon pops in, settling into place.
