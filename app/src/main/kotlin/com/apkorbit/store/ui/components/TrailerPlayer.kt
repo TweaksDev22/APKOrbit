@@ -71,13 +71,21 @@ fun TrailerPlayer(url: String, fallbackImage: String, modifier: Modifier = Modif
     }
     // null = thumbnail; true = playing muted (autoplay); false = playing with sound.
     var muted by remember { mutableStateOf<Boolean?>(if (unmetered) true else null) }
+    var failed by remember { mutableStateOf(false) }
+    val openYouTube = {
+        val app = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$id"))
+        val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$id"))
+        runCatching { context.startActivity(app) }.onFailure { runCatching { context.startActivity(web) } }
+        Unit
+    }
     var fullscreen by remember { mutableStateOf<View?>(null) }
     var hideFullscreen by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(Color.Black)) {
         val m = muted
-        if (m == null) {
-            Box(Modifier.fillMaxSize().bouncyClick { muted = false }, contentAlignment = Alignment.Center) {
+        if (m == null || failed) {
+            // Thumbnail; if the in-page player failed, a tap opens YouTube instead.
+            Box(Modifier.fillMaxSize().bouncyClick { if (failed) openYouTube() else muted = false }, contentAlignment = Alignment.Center) {
                 AsyncImage("https://img.youtube.com/vi/$id/hqdefault.jpg", null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 PlayBadge()
             }
@@ -87,8 +95,18 @@ fun TrailerPlayer(url: String, fallbackImage: String, modifier: Modifier = Modif
                 muted = m,
                 onEnterFullscreen = { view, hide -> fullscreen = view; hideFullscreen = hide },
                 onExitFullscreen = { fullscreen = null },
+                onFailed = { failed = true },
             )
         }
+        // Always a way out to the YouTube app, in a corner chip.
+        androidx.compose.material3.Text(
+            "YouTube ↗",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                .bouncyClick(onClick = openYouTube).padding(horizontal = 10.dp, vertical = 5.dp),
+        )
     }
 
     fullscreen?.let { view ->
@@ -115,6 +133,7 @@ private fun YouTubeWebView(
     muted: Boolean,
     onEnterFullscreen: (View, () -> Unit) -> Unit,
     onExitFullscreen: () -> Unit,
+    onFailed: () -> Unit,
 ) {
     var web by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
@@ -127,31 +146,41 @@ private fun YouTubeWebView(
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
-                webViewClient = WebViewClient()
+                settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                webViewClient = object : WebViewClient() {
+                    override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
+                        if (request.isForMainFrame) onFailed()
+                    }
+                    override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                        if (request.isForMainFrame && response.statusCode >= 400) onFailed()
+                    }
+                    // Links out of the player (title, logo) go to the YouTube app, not inside the card.
+                    override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
+                        val url = request.url.toString()
+                        if (url.contains("/embed/")) return false
+                        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, request.url)) }
+                        return true
+                    }
+                }
                 webChromeClient = object : WebChromeClient() {
                     override fun onShowCustomView(view: View, callback: CustomViewCallback) = onEnterFullscreen(view) { callback.onCustomViewHidden() }
                     override fun onHideCustomView() = onExitFullscreen()
                 }
-                // The player needs a real https origin (YouTube refuses embeds without a referrer).
-                loadDataWithBaseURL(ORIGIN, html(id, muted), "text/html", "utf-8", null)
+                // The embed page itself, opened directly with a referrer: YouTube refuses embeds
+                // that arrive without one (errors 152/153), which is what broke the iframe.
+                loadUrl(embedUrl(id, muted), mapOf("Referer" to REFERRER))
             }
         },
         update = { view ->
             if (view.tag != muted) {
-                if (view.tag != null) view.loadDataWithBaseURL(ORIGIN, html(id, muted), "text/html", "utf-8", null)
+                if (view.tag != null) view.loadUrl(embedUrl(id, muted), mapOf("Referer" to REFERRER))
                 view.tag = muted
             }
         },
     )
 }
 
-private const val ORIGIN = "https://apkorbit.app"
+private const val REFERRER = "https://www.youtube.com/"
 
-private fun html(id: String, muted: Boolean) = """
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
-</head><body>
-<iframe src="https://www.youtube-nocookie.com/embed/$id?autoplay=1&mute=${if (muted) 1 else 0}&playsinline=1&rel=0&modestbranding=1&controls=1&fs=1&origin=$ORIGIN"
- allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
-</body></html>
-""".trimIndent()
+private fun embedUrl(id: String, muted: Boolean) =
+    "https://www.youtube.com/embed/$id?autoplay=1&mute=${if (muted) 1 else 0}&playsinline=1&rel=0&modestbranding=1&controls=1&fs=1"

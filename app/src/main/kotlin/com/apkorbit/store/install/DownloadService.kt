@@ -39,20 +39,12 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val graph = (application as OrbitApp).graph
-        goForeground(build(graph.installs.queue.value.size, null))
+        // The same notification the downloads update, so there is only one on screen.
+        goForeground(graph.notifier.ongoing())
         holdLocks()
         if (watcher == null) {
             watcher = scope.launch {
-                graph.installs.queue.combine(graph.installs.states) { queue, states -> queue to states }.collect { (queue, states) ->
-                    if (queue.isEmpty()) {
-                        stopSelfCleanly()
-                        return@collect
-                    }
-                    val progress = queue.mapNotNull { (states[it.packageName] as? InstallState.Downloading)?.progress }
-                    val overall = if (progress.isEmpty()) null else progress.average().toFloat()
-                    val manager = androidx.core.app.NotificationManagerCompat.from(this@DownloadService)
-                    runCatching { manager.notify(ID, build(queue.size, overall)) }
-                }
+                graph.installs.queue.collect { queue -> if (queue.isEmpty()) stopSelfCleanly() }
             }
         }
         return START_NOT_STICKY
@@ -60,29 +52,7 @@ class DownloadService : Service() {
 
     private fun goForeground(notification: Notification) {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        ServiceCompat.startForeground(this, ID, notification, type)
-    }
-
-    private fun build(count: Int, progress: Float?): Notification {
-        val text = AppSettings.localized(this)
-        return NotificationCompat.Builder(this, Notifier.CHANNEL_DOWNLOADS)
-            .setSmallIcon(R.drawable.ic_notif_orbit)
-            .setColor((application as OrbitApp).graph.notifier.accent())
-            .setContentTitle(text.getString(R.string.service_title, count))
-            .setContentText(text.getString(R.string.service_body))
-            .setProgress(100, ((progress ?: 0f) * 100).toInt(), progress == null)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setContentIntent(
-                android.app.PendingIntent.getActivity(
-                    this, ID,
-                    Intent(Intent.ACTION_VIEW, null, this, com.apkorbit.store.MainActivity::class.java)
-                        .setAction(com.apkorbit.store.MainActivity.ACTION_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
-            )
-            .build()
+        ServiceCompat.startForeground(this, Notifier.ID_ONGOING, notification, type)
     }
 
     /** Keep the CPU and Wi-Fi awake while the screen is off, or downloads crawl or stall. */
@@ -111,7 +81,6 @@ class DownloadService : Service() {
     }
 
     companion object {
-        private const val ID = 4242
 
         /** Starts the service if it is not running. From the background Android may refuse; the worker covers that case. */
         fun ensureRunning(context: Context) {

@@ -101,7 +101,14 @@ class AppSettings(context: Context) {
      * titles and lists come in the chosen language for the right regional store. Without a
      * country Google guesses the region from the connection and mixes languages.
      */
-    fun playLocale(): Locale = Locale(language.tag, deviceCountry())
+    fun playLocale(): Locale = Locale(language.tag, storeCountry ?: deviceCountry())
+
+    /** The store's country chosen in Settings (ISO code), or null to follow the device. */
+    var storeCountry: String?
+        get() = prefs.getString(KEY_COUNTRY, null)
+        set(value) = prefs.edit(commit = true) { if (value == null) remove(KEY_COUNTRY) else putString(KEY_COUNTRY, value) }
+
+    fun deviceCountryCode(): String = deviceCountry()
 
     private fun deviceCountry(): String {
         // The system configuration, not ours: we override the app's locale but not the region.
@@ -117,6 +124,7 @@ class AppSettings(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_UPDATE_ALERTS = "update_alerts"
         private const val KEY_AUTO_UPDATE = "auto_update"
+        private const val KEY_COUNTRY = "store_country"
         private const val KEY_SMALLEST_FIRST = "smallest_first"
         private const val KEY_GROUP = "group_notifications"
         private const val KEY_SOUND = "install_sound"

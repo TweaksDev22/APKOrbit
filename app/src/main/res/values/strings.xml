@@ -231,4 +231,9 @@
     <string name="settings_haptics">Light vibration</string>
     <string name="settings_haptics_body">On taps and when an install finishes</string>
     <string name="notif_group_title">%1$d downloads in progress</string>
+    <string name="settings_section_store">Store</string>
+    <string name="country_title">Store country</string>
+    <string name="country_auto">Automatic (%1$s)</string>
+    <string name="country_search">Search a country</string>
+    <string name="country_note">Changes the lists and apps shown for that country. Downloads and purchases stay tied to your Google account\'s country, so some apps may not download.</string>
 </resources>

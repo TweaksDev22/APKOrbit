@@ -247,4 +247,9 @@
     <string name="settings_haptics">اهتزاز خفيف</string>
     <string name="settings_haptics_body">عند لمس الأزرار وعند انتهاء التثبيت</string>
     <string name="notif_group_title">%1$d تنزيلات جارية</string>
+    <string name="settings_section_store">المتجر</string>
+    <string name="country_title">بلد المتجر</string>
+    <string name="country_auto">تلقائي (%1$s)</string>
+    <string name="country_search">ابحث عن دولة</string>
+    <string name="country_note">يغيّر القوائم والتطبيقات المعروضة حسب البلد. التنزيل والشراء يبقيان مرتبطين ببلد حسابك في Google، فبعض التطبيقات قد لا تتوفر للتنزيل.</string>
 </resources>

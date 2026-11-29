@@ -230,4 +230,9 @@
     <string name="settings_haptics">Vibration légère</string>
     <string name="settings_haptics_body">Aux appuis et à la fin d\'une installation</string>
     <string name="notif_group_title">%1$d téléchargements en cours</string>
+    <string name="settings_section_store">Boutique</string>
+    <string name="country_title">Pays de la boutique</string>
+    <string name="country_auto">Automatique (%1$s)</string>
+    <string name="country_search">Rechercher un pays</string>
+    <string name="country_note">Change les listes et les applis affichées pour ce pays. Téléchargements et achats restent liés au pays de votre compte Google : certaines applis peuvent ne pas se télécharger.</string>
 </resources>

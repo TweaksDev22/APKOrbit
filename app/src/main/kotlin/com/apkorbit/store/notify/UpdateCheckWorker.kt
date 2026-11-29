@@ -62,18 +62,13 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         }
     }
 
-    private fun foregroundInfo(count: Int): androidx.work.ForegroundInfo {
-        val text = com.apkorbit.store.data.settings.AppSettings.localized(applicationContext)
-        val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, Notifier.CHANNEL_DOWNLOADS)
-            .setSmallIcon(com.apkorbit.store.R.drawable.ic_notif_orbit)
-            .setColor((applicationContext as OrbitApp).graph.notifier.accent())
-            .setContentTitle(text.getString(com.apkorbit.store.R.string.service_title, count))
-            .setOngoing(true).setSilent(true).setProgress(0, 0, true)
-            .build()
+    /** Background installs share the one ongoing notification with the download service. */
+    private fun foregroundInfo(@Suppress("UNUSED_PARAMETER") count: Int): androidx.work.ForegroundInfo {
+        val notification = (applicationContext as OrbitApp).graph.notifier.ongoing()
         return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            androidx.work.ForegroundInfo(4243, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            androidx.work.ForegroundInfo(Notifier.ID_ONGOING, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
-            androidx.work.ForegroundInfo(4243, notification)
+            androidx.work.ForegroundInfo(Notifier.ID_ONGOING, notification)
         }
     }
 
