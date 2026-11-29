@@ -1,9 +1,15 @@
 name: Release
 
-# Pushing a tag like v0.13.0 publishes a GitHub release with the signed APK.
-# The APK is built and signed by the developer (the signing key is never in this repository)
-# and committed under dist/ together with its release notes.
+# Publishes a GitHub release with the signed APK from dist/.
+# Start it from the Actions tab (Release -> Run workflow, enter the version), or by pushing a
+# tag like v0.13.0. The APK is built and signed by the developer (the signing key is never in
+# this repository) and committed under dist/ with its release notes.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (e.g. 0.13.0)"
+        required: true
   push:
     tags: ["v*"]
 
@@ -19,12 +25,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${{ github.event.inputs.version }}"
+          [ -n "$VERSION" ] || VERSION="${GITHUB_REF_NAME#v}"
+          TAG="v${VERSION}"
           APK="dist/APKOrbit-${VERSION}.apk"
           NOTES="dist/notes-${VERSION}.md"
           test -f "$APK" || { echo "missing $APK"; exit 1; }
           sha256sum "$APK" | tee checksum.txt
-          gh release create "$GITHUB_REF_NAME" "$APK" \
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
             --title "APKOrbit ${VERSION}" \
             --notes-file "$NOTES" \
             --latest
