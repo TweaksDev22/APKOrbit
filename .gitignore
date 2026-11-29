@@ -9,3 +9,6 @@ captures/
 *.aab
 *.jks
 signing/
+
+# Signed release APKs published by the Release workflow
+!dist/*.apk
