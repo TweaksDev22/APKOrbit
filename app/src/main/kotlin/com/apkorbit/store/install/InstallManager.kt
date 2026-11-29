@@ -82,6 +82,7 @@ class InstallManager(
         waiting += request
         set(packageName, InstallState.Queued)
         pump()
+        DownloadService.ensureRunning(context) // keep going when the user leaves the app
         return request.done
     }
 
@@ -110,6 +111,7 @@ class InstallManager(
         waiting.add(0, r.copy(done = r.done))
         set(packageName, InstallState.Queued)
         pump()
+        DownloadService.ensureRunning(context)
     }
 
     @Synchronized

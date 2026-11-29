@@ -22,7 +22,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-class OrbitApp : Application(), androidx.work.Configuration.Provider {
+class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.SingletonImageLoader.Factory {
+
+    /** Icons and screenshots: 25% of memory plus 256 MB on disk, so scrolling back is instant. */
+    override fun newImageLoader(context: coil3.PlatformContext): coil3.ImageLoader =
+        coil3.ImageLoader.Builder(context)
+            .memoryCache { coil3.memory.MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
+            .diskCache {
+                coil3.disk.DiskCache.Builder()
+                    .directory(java.io.File(cacheDir, "images").let { okio.Path.Companion.run { it.toOkioPath() } })
+                    .maxSizeBytes(256L * 1024 * 1024)
+                    .build()
+            }
+            .components { add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { graph.http })) }
+            .build()
+
 
     /** Lets WorkManager start on demand, wherever it is first used. */
     override val workManagerConfiguration: androidx.work.Configuration

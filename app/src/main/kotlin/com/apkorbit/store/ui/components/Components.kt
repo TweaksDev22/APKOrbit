@@ -28,10 +28,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,11 +53,39 @@ import com.apkorbit.store.ui.theme.Glass
 import coil3.compose.AsyncImage
 import java.util.Locale
 
+/**
+ * A tap that the content answers physically: it sinks a little while pressed and springs back,
+ * with the usual ripple. Used on cards, rows and buttons for a lively, responsive feel.
+ */
+fun Modifier.bouncyClick(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.95f else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 600f),
+        label = "press",
+    )
+    this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), enabled = enabled, onClick = onClick)
+}
+
+/**
+ * Asks Google's image servers for the picture at the size it is shown ("=s128" / "=h480"),
+ * instead of the full original: far fewer bytes, much faster lists.
+ */
+fun playImage(url: String, px: Int, byHeight: Boolean = false): String {
+    if (url.isBlank() || !url.contains("googleusercontent.com")) return url
+    val base = url.substringBefore('=')
+    return base + if (byHeight) "=h$px" else "=s$px"
+}
+
 @Composable
 fun AppIcon(url: String, size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(size * 0.24f)
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
     AsyncImage(
-        model = url,
+        model = playImage(url, px),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier
@@ -90,7 +122,7 @@ fun AppTile(app: AppSummary, onClick: () -> Unit) {
         Modifier
             .width(104.dp)
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
+            .bouncyClick(onClick = onClick)
             .padding(6.dp),
     ) {
         AppIcon(app.iconUrl, 92.dp)
@@ -117,7 +149,7 @@ fun AppRow(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
+            .bouncyClick(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -154,7 +186,7 @@ fun GlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier
             .clip(CircleShape)
             .background(if (enabled) OrbitColors.Accent else androidx.compose.ui.graphics.SolidColor(OrbitColors.Stroke))
-            .clickable(enabled = enabled, onClick = onClick)
+            .bouncyClick(enabled = enabled, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -167,7 +199,7 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier
             .glass(CircleShape)
-            .clickable(onClick = onClick)
+            .bouncyClick(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {

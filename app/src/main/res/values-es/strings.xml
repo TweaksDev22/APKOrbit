@@ -204,4 +204,9 @@
     <string name="shortcut_updates">Actualizaciones</string>
     <string name="shortcut_update_all">Actualizar todo</string>
     <string name="shortcut_downloads">Descargas</string>
+    <string name="service_title">APKOrbit trabajando: %1$d en cola</string>
+    <string name="service_body">Las descargas siguen aunque salgas de la app</string>
+    <string name="background_title">Funcionar en segundo plano sin límites</string>
+    <string name="background_off">Toca para permitir, así el sistema no detiene las descargas</string>
+    <string name="background_on">Permitido: las descargas y actualizaciones no se detendrán</string>
 </resources>

@@ -252,6 +252,14 @@ private fun Details(
             .navigationBarsPadding()
             .padding(bottom = 24.dp),
     ) {
+        // Promo video banner, as on Google Play
+        vm.trailer?.let { url ->
+            com.apkorbit.store.ui.components.TrailerPlayer(
+                url, app.coverUrl.ifBlank { app.screenshots.firstOrNull().orEmpty() },
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            )
+        }
+
         // Header
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             // The icon pops in, settling into place.
@@ -342,15 +350,12 @@ private fun Details(
             }
         }
 
-        // Promo video
-        vm.trailer?.let { url -> TrailerCard(url, app.coverUrl.ifBlank { app.screenshots.firstOrNull().orEmpty() }) }
-
         // Screenshots
         if (app.screenshots.isNotEmpty()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(app.screenshots) { url ->
                     AsyncImage(
-                        model = url,
+                        model = com.apkorbit.store.ui.components.playImage(url, 660, byHeight = true),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.height(220.dp).width(124.dp).glass(MaterialTheme.shapes.medium),
@@ -538,24 +543,4 @@ private fun String.stripHtml(): String =
 private fun share(context: Context, app: AppDetails) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${app.summary.name}\n${app.shareUrl}")
     context.startActivity(Intent.createChooser(send, null))
-}
-
-/** A glass card with the video's thumbnail; plays in YouTube or the browser. */
-@Composable
-private fun TrailerCard(url: String, fallbackImage: String) {
-    val context = LocalContext.current
-    val id = Regex("(?:v=|youtu\\.be/|embed/)([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
-    val thumb = id?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" } ?: fallbackImage
-    Box(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).height(190.dp)
-            .glass(MaterialTheme.shapes.large)
-            .clickable { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
-        contentAlignment = Alignment.Center,
-    ) {
-        AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(
-            Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(OrbitColors.Accent),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.PlayArrow, null, tint = OrbitColors.OnAccent, modifier = Modifier.size(36.dp)) }
-    }
 }

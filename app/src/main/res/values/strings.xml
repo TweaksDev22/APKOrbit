@@ -205,4 +205,9 @@
     <string name="shortcut_updates">Updates</string>
     <string name="shortcut_update_all">Update all</string>
     <string name="shortcut_downloads">Downloads</string>
+    <string name="service_title">APKOrbit is working: %1$d in the queue</string>
+    <string name="service_body">Downloads continue even if you leave the app</string>
+    <string name="background_title">Run in the background without limits</string>
+    <string name="background_off">Tap to allow, so the system doesn\'t stop downloads and updates</string>
+    <string name="background_on">Allowed: downloads and updates won\'t be stopped</string>
 </resources>

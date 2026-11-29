@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Translate
@@ -131,6 +132,7 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHis
                     wifiOnly = it; g.settings.autoUpdateWifiOnly = it; reschedule()
                 }
             }
+            BackgroundRow()
             Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(OrbitColors.Stroke))
             ToggleRow(Icons.Rounded.NotificationsActive, stringResource(R.string.settings_notifications), stringResource(R.string.settings_update_alerts), alerts) {
                 alerts = it; g.settings.updateAlerts = it; reschedule()
@@ -193,6 +195,44 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHis
 }
 
 private enum class Sheet { THEME, LANGUAGE }
+
+/**
+ * "Work in the background without limits": asks Android to stop battery-optimizing APKOrbit so
+ * downloads and auto-updates are not cut off. Shown until granted.
+ */
+@android.annotation.SuppressLint("BatteryLife")
+@Composable
+private fun BackgroundRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val power = context.getSystemService(android.os.PowerManager::class.java)
+    var exempt by remember { mutableStateOf(power.isIgnoringBatteryOptimizations(context.packageName)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        exempt = power.isIgnoringBatteryOptimizations(context.packageName)
+        onPauseOrDispose { }
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(OrbitColors.Stroke))
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = !exempt) {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + context.packageName)),
+                )
+            }.onFailure { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+        }.padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.BatteryChargingFull, null, tint = if (exempt) OrbitColors.Teal else OrbitColors.Star)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.background_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(if (exempt) R.string.background_on else R.string.background_off),
+                style = MaterialTheme.typography.bodyMedium, color = if (exempt) OrbitColors.TextDim else OrbitColors.Star,
+            )
+        }
+        if (exempt) Text("✓", color = OrbitColors.Teal, style = MaterialTheme.typography.titleMedium)
+    }
+}
 
 @Composable
 private fun ToggleRow(

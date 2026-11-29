@@ -32,6 +32,8 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             val installNow = inputData.getBoolean(KEY_INSTALL_ALL, false)
             if (updates.isNotEmpty()) {
                 if (settings.autoUpdate || installNow) {
+                    // From the background only WorkManager may start foreground work: hold it while installing.
+                    runCatching { setForeground(foregroundInfo(updates.size)) }
                     updates.map {
                         graph.installs.install(it.app.packageName, it.newVersionCode, it.offerType, it.app.name, it.app.iconUrl, it.newVersionName)
                     }.let { jobs ->
@@ -56,6 +58,20 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             val before = graph.settings.lastPrice(app.packageName)
             if (before != null && before != now && cheaper(now, before)) graph.notifier.priceDrop(app.packageName, app.name, now, before)
             graph.settings.setLastPrice(app.packageName, now)
+        }
+    }
+
+    private fun foregroundInfo(count: Int): androidx.work.ForegroundInfo {
+        val text = com.apkorbit.store.data.settings.AppSettings.localized(applicationContext)
+        val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, Notifier.CHANNEL_DOWNLOADS)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(text.getString(com.apkorbit.store.R.string.service_title, count))
+            .setOngoing(true).setSilent(true).setProgress(0, 0, true)
+            .build()
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            androidx.work.ForegroundInfo(4243, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            androidx.work.ForegroundInfo(4243, notification)
         }
     }
 

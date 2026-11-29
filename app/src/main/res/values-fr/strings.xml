@@ -204,4 +204,9 @@
     <string name="shortcut_updates">Mises à jour</string>
     <string name="shortcut_update_all">Tout mettre à jour</string>
     <string name="shortcut_downloads">Téléchargements</string>
+    <string name="service_title">APKOrbit travaille : %1$d en file</string>
+    <string name="service_body">Les téléchargements continuent même si vous quittez l\'appli</string>
+    <string name="background_title">Fonctionner en arrière-plan sans limite</string>
+    <string name="background_off">Touchez pour autoriser, afin que le système n\'arrête pas les téléchargements</string>
+    <string name="background_on">Autorisé : téléchargements et mises à jour ne seront pas interrompus</string>
 </resources>

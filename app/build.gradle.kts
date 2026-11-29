@@ -22,14 +22,33 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.7.1"
+        versionCode = 9
+        versionName = "0.8.0"
+    }
+
+    // One stable key for every build, so each new APK installs over the last one.
+    // signing/ is not in git: keep a copy of it safe.
+    val signingFile = rootProject.file("signing/apkorbit.keystore")
+    signingConfigs {
+        if (signingFile.exists()) {
+            create("stable") {
+                storeFile = signingFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfigs.findByName("stable")?.let { signingConfig = it }
+        }
+        // The build to install: not debuggable, so Android runs it at full speed (debug builds
+        // of Compose are several times slower). Code shrinking stays off to keep reflection safe.
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("stable") ?: signingConfigs.getByName("debug")
         }
     }
 

@@ -221,4 +221,9 @@
     <string name="shortcut_updates">التحديثات</string>
     <string name="shortcut_update_all">تحديث الكل</string>
     <string name="shortcut_downloads">التنزيلات</string>
+    <string name="service_title">APKOrbit يعمل: %1$d في القائمة</string>
+    <string name="service_body">التنزيلات تستمر حتى لو خرجت من التطبيق</string>
+    <string name="background_title">العمل في الخلفية بدون قيود</string>
+    <string name="background_off">اضغط للسماح، حتى لا يوقف النظام التنزيلات والتحديثات</string>
+    <string name="background_on">مسموح: التنزيلات والتحديثات لا تتوقف</string>
 </resources>

@@ -58,9 +58,27 @@ class PlayStoreRepository(
 
     val isSignedIn: Boolean get() = accounts.currentSession() != null
 
+    /** Short-lived memory cache: going back to a list or an app is instant, and stays fresh. */
+    private val cache = object : LinkedHashMap<String, Pair<Long, Any>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Any>>?) = size > 120
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> cached(key: String, ttlMinutes: Long = 10, load: suspend () -> T): T {
+        val fullKey = "${locale().toLanguageTag()}|$key"
+        synchronized(cache) {
+            cache[fullKey]?.let { (time, value) -> if (System.currentTimeMillis() - time < ttlMinutes * 60_000) return value as T }
+        }
+        return load().also { synchronized(cache) { cache[fullKey] = System.currentTimeMillis() to it } }
+    }
+
+    fun forget(packageName: String) = synchronized(cache) { cache.keys.removeAll { it.endsWith("|details:$packageName") } }
+
     // ---- Discover & search (web lane, no account needed) -------------------------------
 
-    suspend fun home(type: ContentType = ContentType.APPLICATION): List<AppSection> = call {
+    suspend fun home(type: ContentType = ContentType.APPLICATION): List<AppSection> = cached("home:$type") { homeUncached(type) }
+
+    private suspend fun homeUncached(type: ContentType): List<AppSection> = call {
         web.streams.categoryStream(type).clusters
             .map(PlayMapper::section)
             .filter { it.apps.isNotEmpty() }
@@ -91,8 +109,8 @@ class PlayStoreRepository(
 
     // ---- Details, updates, delivery (device lane, works anonymously) ---------------------
 
-    suspend fun details(packageName: String): AppDetails = call {
-        PlayMapper.details(play.apps.details(packageName))
+    suspend fun details(packageName: String): AppDetails = cached("details:$packageName", ttlMinutes = 5) {
+        call { PlayMapper.details(play.apps.details(packageName)) }
     }
 
     /** Names and icons for packages, in one request; packages Play does not know are left out. */
@@ -218,7 +236,9 @@ class PlayStoreRepository(
 
     // ---- Charts, categories, related, developer (web lane unless noted) ---------------------
 
-    suspend fun chart(type: ContentType, kind: ChartKind): List<AppSummary> = call {
+    suspend fun chart(type: ContentType, kind: ChartKind): List<AppSummary> = cached("chart:$type:$kind") { chartUncached(type, kind) }
+
+    private suspend fun chartUncached(type: ContentType, kind: ChartKind): List<AppSummary> = call {
         val chart = when (kind) {
             ChartKind.TOP_FREE -> TopChartType.TOP_SELLING_FREE
             ChartKind.TOP_PAID -> TopChartType.TOP_SELLING_PAID
@@ -228,7 +248,9 @@ class PlayStoreRepository(
         web.charts.cluster(type.value, chart).apps.map(PlayMapper::summary)
     }
 
-    suspend fun categories(type: ContentType): List<CategoryInfo> = call {
+    suspend fun categories(type: ContentType): List<CategoryInfo> = cached("categories:$type", ttlMinutes = 60) { categoriesUncached(type) }
+
+    private suspend fun categoriesUncached(type: ContentType): List<CategoryInfo> = call {
         web.categories.all(type).map { CategoryInfo(it.title, it.imageUrl, it.browseUrl) }
     }
 
@@ -236,7 +258,9 @@ class PlayStoreRepository(
         web.categories.stream(browseUrl).clusters.map(PlayMapper::section).filter { it.apps.isNotEmpty() }
     }
 
-    suspend fun related(packageName: String): List<AppSection> = call {
+    suspend fun related(packageName: String): List<AppSection> = cached("related:$packageName") { relatedUncached(packageName) }
+
+    private suspend fun relatedUncached(packageName: String): List<AppSection> = call {
         web.apps.relatedClusters(packageName).map(PlayMapper::section).filter { it.apps.isNotEmpty() }
     }
 

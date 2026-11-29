@@ -204,4 +204,9 @@
     <string name="shortcut_updates">Güncellemeler</string>
     <string name="shortcut_update_all">Tümünü güncelle</string>
     <string name="shortcut_downloads">İndirmeler</string>
+    <string name="service_title">APKOrbit çalışıyor: kuyrukta %1$d</string>
+    <string name="service_body">Uygulamadan çıksanız da indirmeler devam eder</string>
+    <string name="background_title">Arka planda sınırsız çalış</string>
+    <string name="background_off">İzin vermek için dokunun; sistem indirmeleri durdurmasın</string>
+    <string name="background_on">İzin verildi: indirmeler ve güncellemeler durmaz</string>
 </resources>
