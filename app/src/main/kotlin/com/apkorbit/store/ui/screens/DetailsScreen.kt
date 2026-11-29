@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Science
@@ -44,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -98,6 +102,8 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         private set
     var related by mutableStateOf<List<com.apkorbit.store.data.play.AppSection>>(emptyList())
         private set
+    var trailer by mutableStateOf<String?>(null)
+        private set
 
     init {
         refresh()
@@ -141,6 +147,7 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
             if (state is UiState.Ready) {
                 launch { reviews = runCatching { app.store.reviews(packageName, com.apkorbit.store.data.play.ReviewFilter.ALL).reviews.take(3) }.getOrDefault(emptyList()) }
                 launch { related = runCatching { app.store.related(packageName) }.getOrDefault(emptyList()) }
+                launch { trailer = runCatching { app.store.trailer(packageName) }.getOrNull() }
             }
         }
     }
@@ -153,6 +160,12 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         app.installs.install(packageName, details.versionCode, details.offerType, details.summary.name, details.summary.iconUrl, details.versionName)
 
     fun cancel() = app.installs.cancel(packageName)
+    fun pause() = app.installs.pause(packageName)
+    fun resume() = app.installs.resume(packageName)
+
+    /** The version kept from before the last update, if any. */
+    val previous get() = app.rollback.saved(packageName)
+    fun rollBack(label: String) = app.installs.rollBack(packageName, label)
 
     fun buy() {
         val email = app.accounts.active.value?.email
@@ -197,6 +210,15 @@ fun DetailsScreen(
                     )
                 }
             }
+            var collectionsOpen by remember { mutableStateOf(false) }
+            if (ready != null) {
+                IconButton(onClick = { collectionsOpen = true }) { Icon(Icons.Rounded.BookmarkAdd, null) }
+            }
+            if (collectionsOpen) {
+                GlassSheet(onDismiss = { collectionsOpen = false }, title = stringResource(R.string.collections_add)) {
+                    CollectionPicker(packageName)
+                }
+            }
             if (ready != null && ready.data.shareUrl.isNotBlank()) {
                 IconButton(onClick = { share(context, ready.data) }) { Icon(Icons.Rounded.Share, null) }
             }
@@ -232,7 +254,10 @@ private fun Details(
     ) {
         // Header
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(app.summary.iconUrl, 84.dp)
+            // The icon pops in, settling into place.
+            val pop = remember { androidx.compose.animation.core.Animatable(0.7f) }
+            LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f)) }
+            AppIcon(app.summary.iconUrl, 84.dp, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(app.summary.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -273,6 +298,25 @@ private fun Details(
             }
         }
 
+        // Go back to the version before the last update
+        vm.previous?.takeIf { vm.installedVersion != null }?.let { prev ->
+            var confirm by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
+                Text(stringResource(R.string.rollback_title, prev.versionName), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (confirm) R.string.rollback_warning else R.string.rollback_body), style = MaterialTheme.typography.bodyMedium,
+                    color = if (confirm) OrbitColors.Danger else OrbitColors.TextDim)
+                Spacer(Modifier.height(10.dp))
+                if (confirm) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton(stringResource(R.string.details_cancel), { confirm = false }, Modifier.weight(1f))
+                        GlowButton(stringResource(R.string.rollback_confirm), { confirm = false; vm.rollBack(app.summary.name) }, Modifier.weight(1f))
+                    }
+                } else {
+                    GhostButton(stringResource(R.string.rollback_action), { confirm = true }, Modifier.fillMaxWidth())
+                }
+            }
+        }
+
         // Beta program
         vm.beta?.let { beta ->
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
@@ -297,6 +341,9 @@ private fun Details(
                 }
             }
         }
+
+        // Promo video
+        vm.trailer?.let { url -> TrailerCard(url, app.coverUrl.ifBlank { app.screenshots.firstOrNull().orEmpty() }) }
 
         // Screenshots
         if (app.screenshots.isNotEmpty()) {
@@ -400,12 +447,19 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
             progress = install.progress,
             title = "${formatBytes(install.downloadedBytes)} / ${formatBytes(install.totalBytes)}",
             detail = listOfNotNull(
+                stringResource(R.string.delta_badge).takeIf { install.delta },
                 install.bytesPerSecond.takeIf { it > 0 }?.let { stringResource(R.string.details_speed, formatBytes(it)) },
                 install.secondsLeft?.let { stringResource(R.string.details_eta, formatDuration(it)) },
             ).joinToString(" · ").ifBlank { null },
-            onCancel = vm::cancel,
+            onCancel = vm::pause,
         )
         InstallState.Installing -> OrbitProgressBar(null, stringResource(R.string.details_installing), null, null)
+        InstallState.Queued -> OrbitProgressBar(null, stringResource(R.string.downloads_queued), null, vm::cancel)
+        is InstallState.Paused -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton(stringResource(R.string.details_cancel), vm::cancel, Modifier.weight(1f))
+            GlowButton(stringResource(R.string.downloads_resume), vm::resume, Modifier.weight(1f))
+        }
+        is InstallState.NeedsApproval -> PermissionApproval(vm.packageName, install.newPermissions)
         else -> Column {
             if (install is InstallState.Failed) {
                 Text(stringResource(R.string.details_failed, install.message), color = OrbitColors.Danger, style = MaterialTheme.typography.bodyMedium)
@@ -484,4 +538,24 @@ private fun String.stripHtml(): String =
 private fun share(context: Context, app: AppDetails) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${app.summary.name}\n${app.shareUrl}")
     context.startActivity(Intent.createChooser(send, null))
+}
+
+/** A glass card with the video's thumbnail; plays in YouTube or the browser. */
+@Composable
+private fun TrailerCard(url: String, fallbackImage: String) {
+    val context = LocalContext.current
+    val id = Regex("(?:v=|youtu\\.be/|embed/)([A-Za-z0-9_-]{6,})").find(url)?.groupValues?.get(1)
+    val thumb = id?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" } ?: fallbackImage
+    Box(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).height(190.dp)
+            .glass(MaterialTheme.shapes.large)
+            .clickable { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(OrbitColors.Accent),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.PlayArrow, null, tint = OrbitColors.OnAccent, modifier = Modifier.size(36.dp)) }
+    }
 }

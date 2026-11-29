@@ -105,6 +105,13 @@ class InstalledApps(private val context: Context) {
         MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
+    /** The installed base APK and the ids Play needs to serve delta patches against it (hashes it: off the main thread). */
+    fun patchBase(packageName: String): com.apkorbit.store.data.play.PatchBase? = runCatching {
+        com.aurora.gplayapi.android.InstalledPatchBase.read(context, packageName)?.let {
+            com.apkorbit.store.data.play.PatchBase(it.baseApkPath, it.baseApkSha1, it.baseApkSha256, it.versionCode, it.derivedApkId, it.frostingId)
+        }
+    }.getOrNull()
+
     fun launchIntent(packageName: String) = pm.getLaunchIntentForPackage(packageName)
 
     private companion object {

@@ -90,9 +90,16 @@ data class DownloadFile(
     val sha256: String,
     val sha1: String,
     val kind: Kind,
+    /** A delta against the installed copy, when Play offers one. */
+    val patch: Patch? = null,
 ) {
     enum class Kind { BASE, SPLIT, OBB, OTHER }
+
+    data class Patch(val url: String, val baseSha256: String, val baseSha1: String, val maxSize: Long, val format: Int)
 }
+
+/** The installed base APK a delta applies to. */
+data class PatchBase(val path: String, val sha1: String, val sha256: String, val versionCode: Long, val derivedApkId: Int?, val frostingId: Long?)
 
 data class Profile(
     val name: String,

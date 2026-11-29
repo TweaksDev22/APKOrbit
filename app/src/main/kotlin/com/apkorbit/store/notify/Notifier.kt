@@ -81,6 +81,15 @@ class Notifier(appContext: Context) {
             )
     }
 
+    fun needsApproval(packageName: String, label: String, count: Int) = post(packageName.hashCode()) {
+        NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle(context.getString(R.string.perm_notif_title, label))
+            .setContentText(context.getString(R.string.perm_notif_body, count))
+            .setAutoCancel(true)
+            .setContentIntent(open(packageName))
+    }
+
     fun priceDrop(packageName: String, label: String, now: String, before: String) = post(("price" + packageName).hashCode()) {
         NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(android.R.drawable.star_on)

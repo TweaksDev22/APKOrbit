@@ -59,6 +59,18 @@ class AppInstaller(private val context: Context) {
         }
     }
 
+    /** Asks the system to uninstall [packageName] (it shows its own confirmation). */
+    suspend fun uninstall(packageName: String): Result = withContext(Dispatchers.Main) {
+        val id = -(packageName.hashCode() and 0x7fffffff) - 1
+        val result = CompletableDeferred<Result>()
+        pending[id] = result
+        val intent = Intent(context, InstallResultReceiver::class.java).putExtra(EXTRA_SESSION, id)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+        context.packageManager.packageInstaller.uninstall(packageName, PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
+        result.await()
+    }
+
     private fun params(packageName: String, linkToPlayStore: Boolean) =
         PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)

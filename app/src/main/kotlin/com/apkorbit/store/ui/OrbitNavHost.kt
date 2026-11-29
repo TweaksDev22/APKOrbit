@@ -76,6 +76,13 @@ object Routes {
     const val DETAILS = "app/{pkg}"
     /** Not a route: sent through deep links by the "updates available" notification. */
     const val UPDATES_LINK = "__updates__"
+    const val SEARCH_LINK = "__search__"
+    const val DOWNLOADS_LINK = "__downloads__"
+    const val COLLECTIONS_LINK = "__collections__"
+    const val DOWNLOADS = "downloads"
+    const val COLLECTIONS = "collections"
+    const val COLLECTION = "collection/{id}"
+    fun collection(id: String) = "collection/$id"
     fun details(pkg: String) = "app/$pkg"
     const val REVIEWS = "reviews/{pkg}"
     const val CATEGORY = "category?url={url}&title={title}"
@@ -129,16 +136,27 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
     LaunchedEffect(Unit) {
         deepLinks.collect { link ->
             if (g.accounts.active.value == null) return@collect
-            if (link == Routes.UPDATES_LINK) {
-                nav.navigate(Routes.MY_APPS) { popUpTo(Routes.DISCOVER); launchSingleTop = true }
-            } else {
-                nav.navigate(Routes.details(link))
+            when (link) {
+                Routes.UPDATES_LINK -> nav.navigate(Routes.MY_APPS) { popUpTo(Routes.DISCOVER); launchSingleTop = true }
+                Routes.SEARCH_LINK -> nav.navigate(Routes.SEARCH) { popUpTo(Routes.DISCOVER); launchSingleTop = true }
+                Routes.DOWNLOADS_LINK -> nav.navigate(Routes.DOWNLOADS) { launchSingleTop = true }
+                Routes.COLLECTIONS_LINK -> nav.navigate(Routes.COLLECTIONS) { launchSingleTop = true }
+                else -> nav.navigate(Routes.details(link))
             }
         }
     }
 
     OrbitBackground {
-        NavHost(nav, startDestination = start, modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            nav,
+            startDestination = start,
+            modifier = Modifier.fillMaxSize(),
+            // Screens drift in slightly enlarged and settle, like coming into orbit.
+            enterTransition = { fadeIn(androidx.compose.animation.core.tween(280)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280), initialScale = 0.94f) },
+            exitTransition = { fadeOut(androidx.compose.animation.core.tween(180)) },
+            popEnterTransition = { fadeIn(androidx.compose.animation.core.tween(240)) },
+            popExitTransition = { fadeOut(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(200), targetScale = 0.94f) },
+        ) {
             composable(Routes.SIGN_IN) {
                 SignInScreen(onDone = { nav.navigate(Routes.DISCOVER) { popUpTo(0) { inclusive = true } } })
             }
@@ -154,7 +172,13 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             }
             composable(Routes.SEARCH) { SearchScreen(onApp = { nav.navigate(Routes.details(it)) }, contentPadding = barSpace) }
             composable(Routes.MY_APPS) {
-                MyAppsScreen(onApp = { nav.navigate(Routes.details(it)) }, onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) }, contentPadding = barSpace)
+                MyAppsScreen(
+                    onApp = { nav.navigate(Routes.details(it)) },
+                    onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) },
+                    contentPadding = barSpace,
+                    onDownloads = { nav.navigate(Routes.DOWNLOADS) },
+                    onCollections = { nav.navigate(Routes.COLLECTIONS) },
+                )
             }
             composable(Routes.ACCOUNT) {
                 AccountScreen(
@@ -198,6 +222,17 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
                 com.apkorbit.store.ui.screens.DeveloperScreen(
                     e.arguments?.getString("id").orEmpty(), e.arguments?.getString("name").orEmpty(),
                     onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.DOWNLOADS) {
+                com.apkorbit.store.ui.screens.DownloadsScreen(onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.COLLECTIONS) {
+                com.apkorbit.store.ui.screens.CollectionsScreen(onOpen = { nav.navigate(Routes.collection(it)) }, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.COLLECTION, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+                com.apkorbit.store.ui.screens.CollectionScreen(
+                    e.arguments?.getString("id").orEmpty(), onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.HISTORY) {

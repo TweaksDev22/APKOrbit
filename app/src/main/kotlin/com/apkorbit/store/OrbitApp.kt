@@ -67,7 +67,9 @@ class AppGraph(app: Application) {
     val purchases = PurchaseBridge(app)
     val wishlist = com.apkorbit.store.data.play.WishlistStore(store)
     val backup = com.apkorbit.store.system.ApkBackup(app)
+    val rollback = com.apkorbit.store.install.RollbackStore(app)
     val installs = InstallManager(
+        context = app,
         scope = scope,
         store = store,
         downloader = Downloader(http, File(app.cacheDir, "downloads")),
@@ -76,6 +78,7 @@ class AppGraph(app: Application) {
         notifier = notifier,
         events = packageEvents,
         local = local,
+        rollback = rollback,
     )
 
     /**

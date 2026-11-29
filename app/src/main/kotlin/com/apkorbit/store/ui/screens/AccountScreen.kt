@@ -253,7 +253,7 @@ private fun SettingButton(
 /** A bottom sheet styled as frosted glass over the theme's backdrop. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun GlassSheet(onDismiss: () -> Unit, title: String, content: @Composable () -> Unit) {
+fun GlassSheet(onDismiss: () -> Unit, title: String, content: @Composable () -> Unit) {
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = OrbitColors.Deep,

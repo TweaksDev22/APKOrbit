@@ -1,20 +1,36 @@
 package com.apkorbit.store.install
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
+import android.os.Build
 import com.apkorbit.store.data.device.InstalledApps
+import com.apkorbit.store.data.local.HistoryEntry
 import com.apkorbit.store.data.play.DownloadFile
 import com.apkorbit.store.data.play.PlayStoreRepository
 import com.apkorbit.store.data.play.StoreError
-import com.apkorbit.store.data.local.HistoryEntry
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Resolve -> download -> install, one job per package, with state screens can observe. */
+/**
+ * The download queue: resolve -> download (delta when possible) -> checks -> install.
+ * At most [MAX_PARALLEL] run at once; the rest wait in order and can be moved to the top,
+ * paused and resumed (finished files are kept, so a resume continues where it stopped).
+ */
 class InstallManager(
+    private val context: Context,
     private val scope: CoroutineScope,
     private val store: PlayStoreRepository,
     private val downloader: Downloader,
@@ -23,15 +39,34 @@ class InstallManager(
     private val notifier: com.apkorbit.store.notify.Notifier,
     private val events: com.apkorbit.store.data.device.PackageEvents,
     private val local: com.apkorbit.store.data.local.LocalStore,
+    private val rollback: RollbackStore,
 ) {
+    private data class Request(
+        val packageName: String,
+        val versionCode: Long,
+        val offerType: Int,
+        val label: String,
+        val iconUrl: String,
+        val versionName: String,
+        val done: CompletableJob = Job(),
+    )
+
     private val _states = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val states: StateFlow<Map<String, InstallState>> = _states.asStateFlow()
 
-    private val jobs = mutableMapOf<String, Job>()
+    /** Everything in the queue, running first, in order. */
+    private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
+    val queue: StateFlow<List<QueueEntry>> = _queue.asStateFlow()
+
+    private val waiting = mutableListOf<Request>()
+    private val running = mutableMapOf<String, Pair<Request, Job>>()
+    private val paused = mutableMapOf<String, Request>()
+    private val approvals = mutableMapOf<String, CompletableDeferred<Boolean>>()
 
     fun stateOf(packageName: String): InstallState = _states.value[packageName] ?: InstallState.Idle
 
-    /** Starts (or joins) the job for [packageName]; returns it so callers can wait for it. */
+    /** Queues [packageName]; returns a job that completes when it is installed, failed or cancelled. */
+    @Synchronized
     fun install(
         packageName: String,
         versionCode: Long,
@@ -39,84 +74,218 @@ class InstallManager(
         label: String = packageName,
         iconUrl: String = "",
         versionName: String = "",
-    ): Job? {
-        jobs[packageName]?.takeIf { it.isActive }?.let { return it }
-        val kind = if (installed.versionCode(packageName) != null) HistoryEntry.Kind.UPDATE else HistoryEntry.Kind.INSTALL
-        var bytes = 0L
-        fun history(success: Boolean, error: String = "") = local.record(
-            HistoryEntry(packageName, label, iconUrl, versionName, bytes, System.currentTimeMillis(), kind, success, error),
-        )
-        val job = scope.launch {
-            set(packageName, InstallState.Resolving)
-            notifier.progress(packageName, label, null, installing = false)
-            try {
-                val files = store.resolveFiles(
-                    packageName = packageName,
-                    versionCode = versionCode,
-                    offerType = offerType,
-                    certificateHash = installed.certificateSha256(packageName),
-                )
-                // OBB expansion files go to shared storage, which needs extra permissions; APKs only for now.
-                val apks = files.filter { it.kind == DownloadFile.Kind.BASE || it.kind == DownloadFile.Kind.SPLIT }
-                bytes = apks.sumOf { it.size }
-                var lastTime = System.nanoTime()
-                var lastBytes = 0L
-                var speed = 0.0
-                val local = downloader.download(packageName, versionCode, apks) { done, total ->
-                    val now = System.nanoTime()
-                    val elapsed = (now - lastTime) / 1e9
-                    if (elapsed < 0.25 && done < total) return@download // ~4 updates a second is plenty
-                    val instant = (done - lastBytes) / elapsed.coerceAtLeast(1e-3)
-                    speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3 // smoothed
-                    lastTime = now
-                    lastBytes = done
-                    val fraction = if (total > 0) done.toFloat() / total else null
-                    set(packageName, InstallState.Downloading(fraction, done, total, speed.toLong()))
-                    notifier.progress(packageName, label, fraction, installing = false)
-                }
-                set(packageName, InstallState.Installing)
-                notifier.progress(packageName, label, null, installing = true)
-                val result = installer.install(packageName, local)
-                // Trust the device over the callback: if the new version is there, it worked.
-                val landed = (installed.versionCode(packageName) ?: -1) >= versionCode
-                when (if (landed) AppInstaller.Result.Success else result) {
-                    AppInstaller.Result.Success -> {
-                        installed.markStoreApp(packageName)
-                        downloader.clear(packageName)
-                        set(packageName, InstallState.Installed)
-                        notifier.installed(packageName, label)
-                        history(success = true)
-                        events.poke()
-                    }
-                    is AppInstaller.Result.Failure -> {
-                        val reason = (result as? AppInstaller.Result.Failure)?.message ?: ""
-                        set(packageName, InstallState.Failed(reason))
-                        notifier.failed(packageName, label, reason)
-                        history(success = false, error = reason)
-                    }
-                }
-            } catch (e: StoreError.NotPurchased) {
-                notifier.cancel(packageName)
-                set(packageName, InstallState.Failed(e.message.orEmpty(), needsPurchase = true))
-            } catch (e: StoreError.NeedsAccount) {
-                notifier.cancel(packageName)
-                set(packageName, InstallState.Failed(e.message.orEmpty(), needsAccount = true))
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                notifier.cancel(packageName)
-                set(packageName, InstallState.Idle)
-                throw e
-            } catch (e: Exception) {
-                set(packageName, InstallState.Failed(e.message ?: e.toString()))
-                notifier.failed(packageName, label, e.message ?: e.toString())
-                history(success = false, error = e.message ?: e.toString())
-            }
-        }
-        jobs[packageName] = job
-        return job
+    ): Job {
+        running[packageName]?.let { return it.first.done }
+        waiting.firstOrNull { it.packageName == packageName }?.let { return it.done }
+        paused.remove(packageName)
+        val request = Request(packageName, versionCode, offerType, label, iconUrl, versionName)
+        waiting += request
+        set(packageName, InstallState.Queued)
+        pump()
+        return request.done
     }
 
-    /** Installs APKs from a file the user picked (restore from backup). */
-    fun installLocal(packageName: String, apks: List<java.io.File>, label: String): Job = scope.launch {
+    /** Moves a waiting download to the front of the line. */
+    @Synchronized
+    fun moveToTop(packageName: String) {
+        val r = waiting.firstOrNull { it.packageName == packageName } ?: return
+        waiting.remove(r)
+        waiting.add(0, r)
+        publish()
+    }
+
+    @Synchronized
+    fun pause(packageName: String) {
+        val (request, job) = running[packageName] ?: return
+        val progress = (stateOf(packageName) as? InstallState.Downloading)?.progress
+        paused[packageName] = request
+        job.cancel(PauseSignal())
+        set(packageName, InstallState.Paused(progress))
+        notifier.cancel(packageName)
+    }
+
+    @Synchronized
+    fun resume(packageName: String) {
+        val r = paused.remove(packageName) ?: return
+        waiting.add(0, r.copy(done = r.done))
+        set(packageName, InstallState.Queued)
+        pump()
+    }
+
+    @Synchronized
+    fun cancel(packageName: String) {
+        notifier.cancel(packageName)
+        waiting.removeAll { (it.packageName == packageName).also { hit -> if (hit) it.done.complete() } }
+        paused.remove(packageName)?.done?.complete()
+        approvals.remove(packageName)?.complete(false)
+        running[packageName]?.second?.cancel()
+        downloader.clear(packageName)
+        set(packageName, InstallState.Idle)
+    }
+
+    /** The user's answer to a [InstallState.NeedsApproval]. */
+    fun approve(packageName: String, allow: Boolean) {
+        approvals.remove(packageName)?.complete(allow)
+    }
+
+    fun clear(packageName: String) = set(packageName, InstallState.Idle)
+
+    @Synchronized
+    private fun pump() {
+        while (running.size < MAX_PARALLEL && waiting.isNotEmpty()) {
+            val r = waiting.removeAt(0)
+            val job = scope.launch { run(r) }
+            running[r.packageName] = r to job
+            job.invokeOnCompletion { cause ->
+                synchronized(this) {
+                    running.remove(r.packageName)
+                    if (cause !is PauseSignal) r.done.complete()
+                    pump()
+                }
+            }
+        }
+        publish()
+    }
+
+    private fun publish() {
+        val all = running.values.map { it.first } + waiting + paused.values
+        _queue.value = all.map { QueueEntry(it.packageName, it.label, it.iconUrl, it.versionName) }
+    }
+
+    private suspend fun run(r: Request) {
+        val pkg = r.packageName
+        val updating = installed.versionCode(pkg) != null
+        val kind = if (updating) HistoryEntry.Kind.UPDATE else HistoryEntry.Kind.INSTALL
+        var fetched = 0L
+        fun history(success: Boolean, error: String = "") =
+            local.record(HistoryEntry(pkg, r.label, r.iconUrl, r.versionName, fetched, System.currentTimeMillis(), kind, success, error))
+
+        set(pkg, InstallState.Resolving)
+        notifier.progress(pkg, r.label, null, installing = false)
+        try {
+            val base = if (updating) withContext(Dispatchers.IO) { installed.patchBase(pkg) } else null
+            val files = store.resolveFiles(pkg, r.versionCode, r.offerType, installed.certificateSha256(pkg), base)
+            // OBB expansion files go to shared storage, which needs extra permissions; APKs only for now.
+            val apks = files.filter { it.kind == DownloadFile.Kind.BASE || it.kind == DownloadFile.Kind.SPLIT }
+            val delta = base != null && apks.any { it.patch != null }
+
+            var lastTime = System.nanoTime()
+            var lastBytes = 0L
+            var speed = 0.0
+            val local = downloader.download(pkg, r.versionCode, apks, base) { done, total ->
+                val now = System.nanoTime()
+                val elapsed = (now - lastTime) / 1e9
+                if (elapsed < 0.25 && done < total) return@download // ~4 updates a second is plenty
+                val instant = (done - lastBytes) / elapsed.coerceAtLeast(1e-3)
+                speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3 // smoothed
+                lastTime = now
+                lastBytes = done
+                val fraction = if (total > 0) (done.toFloat() / total).coerceAtMost(1f) else null
+                set(pkg, InstallState.Downloading(fraction, done, total, speed.toLong(), delta))
+                notifier.progress(pkg, r.label, fraction, installing = false)
+            }
+            fetched = downloader.lastFetchedBytes
+
+            if (updating) {
+                checkSignature(pkg, local)
+                askAboutNewPermissions(r, local)
+                rollback.save(pkg)
+            }
+
+            set(pkg, InstallState.Installing)
+            notifier.progress(pkg, r.label, null, installing = true)
+            val result = installer.install(pkg, local)
+            // Trust the device over the callback: if the new version is there, it worked.
+            val landed = (installed.versionCode(pkg) ?: -1) >= r.versionCode
+            if (landed || result is AppInstaller.Result.Success) {
+                installed.markStoreApp(pkg)
+                downloader.clear(pkg)
+                set(pkg, InstallState.Installed)
+                notifier.installed(pkg, r.label)
+                history(success = true)
+                events.poke()
+            } else {
+                val reason = (result as AppInstaller.Result.Failure).message
+                set(pkg, InstallState.Failed(reason))
+                notifier.failed(pkg, r.label, reason)
+                history(success = false, error = reason)
+            }
+        } catch (e: PauseSignal) {
+            throw e
+        } catch (e: SignatureMismatch) {
+            downloader.clear(pkg)
+            set(pkg, InstallState.Failed(e.message.orEmpty(), signatureMismatch = true))
+            notifier.failed(pkg, r.label, e.message.orEmpty())
+            history(success = false, error = e.message.orEmpty())
+        } catch (e: Declined) {
+            downloader.clear(pkg)
+            notifier.cancel(pkg)
+            set(pkg, InstallState.Idle)
+        } catch (e: StoreError.NotPurchased) {
+            notifier.cancel(pkg)
+            set(pkg, InstallState.Failed(e.message.orEmpty(), needsPurchase = true))
+        } catch (e: StoreError.NeedsAccount) {
+            notifier.cancel(pkg)
+            set(pkg, InstallState.Failed(e.message.orEmpty(), needsAccount = true))
+        } catch (e: CancellationException) {
+            if (e !is PauseSignal) {
+                notifier.cancel(pkg)
+                if (stateOf(pkg) !is InstallState.Paused) set(pkg, InstallState.Idle)
+            }
+            throw e
+        } catch (e: Exception) {
+            set(pkg, InstallState.Failed(e.message ?: e.toString()))
+            notifier.failed(pkg, r.label, e.message ?: e.toString())
+            history(success = false, error = e.message ?: e.toString())
+        }
+    }
+
+    /** An update must be signed by the same key as the installed app; anything else is refused here. */
+    private fun checkSignature(pkg: String, apks: List<File>) {
+        val installedCert = installed.certificateSha256(pkg) ?: return
+        val base = apks.firstOrNull { it.name.startsWith("base") } ?: apks.first()
+        val downloaded = archiveCertificate(base) ?: return
+        if (!downloaded.equals(installedCert, ignoreCase = true)) throw SignatureMismatch(context.getString(com.apkorbit.store.R.string.signature_mismatch))
+    }
+
+    private fun archiveCertificate(apk: File): String? = runCatching {
+        val pm = context.packageManager
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)?.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNATURES)?.signatures
+        }
+        val cert = signatures?.firstOrNull() ?: return null
+        MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    /** Pauses the update while the user decides about sensitive permissions it adds. */
+    private suspend fun askAboutNewPermissions(r: Request, apks: List<File>) {
+        val added = newDangerousPermissions(r.packageName, apks)
+        if (added.isEmpty()) return
+        val answer = CompletableDeferred<Boolean>()
+        approvals[r.packageName] = answer
+        set(r.packageName, InstallState.NeedsApproval(added))
+        notifier.needsApproval(r.packageName, r.label, added.size)
+        if (!answer.await()) throw Declined()
+    }
+
+    private fun newDangerousPermissions(pkg: String, apks: List<File>): List<String> = runCatching {
+        val pm = context.packageManager
+        val base = apks.firstOrNull { it.name.startsWith("base") } ?: apks.first()
+        @Suppress("DEPRECATION")
+        val incoming = pm.getPackageArchiveInfo(base.absolutePath, PackageManager.GET_PERMISSIONS)?.requestedPermissions?.toSet().orEmpty()
+        val current = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS).requestedPermissions?.toSet().orEmpty()
+        (incoming - current).filter { name ->
+            val info = runCatching { pm.getPermissionInfo(name, 0) }.getOrNull() ?: return@filter false
+            val level = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.protection else @Suppress("DEPRECATION") (info.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE)
+            level == PermissionInfo.PROTECTION_DANGEROUS
+        }.sorted()
+    }.getOrDefault(emptyList())
+
+    /** Installs APKs from a file the user picked, or a saved previous version. */
+    fun installLocal(packageName: String, apks: List<File>, label: String): Job = scope.launch {
         set(packageName, InstallState.Installing)
         notifier.progress(packageName, label, null, installing = true)
         when (val result = installer.install(packageName, apks)) {
@@ -134,13 +303,32 @@ class InstallManager(
         }
     }
 
-    fun cancel(packageName: String) {
-        notifier.cancel(packageName)
-        jobs.remove(packageName)?.cancel()
-        set(packageName, InstallState.Idle)
+    /**
+     * Goes back to the version saved before the last update. Android does not let a normal app
+     * install an older version over a newer one, so the app is uninstalled first (its data goes).
+     */
+    fun rollBack(packageName: String, label: String): Job = scope.launch {
+        val saved = rollback.saved(packageName) ?: return@launch
+        set(packageName, InstallState.Installing)
+        when (val removed = installer.uninstall(packageName)) {
+            AppInstaller.Result.Success -> {
+                installLocal(packageName, saved.apks, label).join()
+                if (stateOf(packageName) is InstallState.Installed) rollback.delete(packageName)
+            }
+            is AppInstaller.Result.Failure -> set(packageName, InstallState.Failed(removed.message))
+        }
     }
 
-    fun clear(packageName: String) = set(packageName, InstallState.Idle)
+    private fun set(packageName: String, state: InstallState) {
+        _states.update { it + (packageName to state) }
+        synchronized(this) { publish() }
+    }
 
-    private fun set(packageName: String, state: InstallState) = _states.update { it + (packageName to state) }
+    private class PauseSignal : CancellationException("paused")
+    private class SignatureMismatch(message: String) : Exception(message)
+    private class Declined : Exception("declined")
+
+    private companion object {
+        const val MAX_PARALLEL = 2
+    }
 }

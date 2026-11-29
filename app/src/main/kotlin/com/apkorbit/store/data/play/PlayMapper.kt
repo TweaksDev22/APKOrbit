@@ -85,5 +85,8 @@ internal object PlayMapper {
             AppFile.Type.OBB -> DownloadFile.Kind.OBB
             AppFile.Type.PATCH -> DownloadFile.Kind.OTHER
         },
+        patch = file.patch?.takeIf { it.url.isNotBlank() }?.let {
+            DownloadFile.Patch(it.url, it.baseSha256, it.baseSha1, it.maxSize, it.format)
+        },
     )
 }

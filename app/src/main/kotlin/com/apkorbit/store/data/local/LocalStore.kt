@@ -27,6 +27,24 @@ data class HistoryEntry(
     enum class Kind { INSTALL, UPDATE, RESTORE }
 }
 
+/** A user-made list of apps ("Work apps", "Games to try"). */
+@Serializable
+data class AppCollection(val id: String, val name: String, val packages: List<String> = emptyList()) {
+    /** A link another APKOrbit can open to import this collection. */
+    fun shareLink(): String = "apkorbit://collection?name=" + android.net.Uri.encode(name) + "&apps=" + packages.joinToString(",")
+
+    companion object {
+        /** Reads a link made by [shareLink]; null if it is not one. */
+        fun fromLink(uri: android.net.Uri): AppCollection? {
+            if (uri.scheme != "apkorbit" || uri.host != "collection") return null
+            val name = uri.getQueryParameter("name")?.take(60)?.ifBlank { null } ?: return null
+            val apps = uri.getQueryParameter("apps").orEmpty().split(',')
+                .map { it.trim() }.filter { it.matches(Regex("^[A-Za-z0-9_.]+$")) }.distinct().take(200)
+            return AppCollection(java.util.UUID.randomUUID().toString(), name, apps)
+        }
+    }
+}
+
 /** An update as remembered for the widget and the "update all" shortcut. */
 @Serializable
 data class PendingUpdate(val packageName: String, val name: String, val versionCode: Long, val offerType: Int)
@@ -87,6 +105,38 @@ class LocalStore(context: Context) {
         ?.let { runCatching { json.decodeFromString(ListSerializer(HistoryEntry.serializer()), it) }.getOrNull() }
         .orEmpty()
 
+    // ---- Collections ----------------------------------------------------------------------
+
+    private val _collections = MutableStateFlow(loadCollections())
+    val collections: StateFlow<List<AppCollection>> = _collections.asStateFlow()
+
+    fun createCollection(name: String, first: String? = null): AppCollection {
+        val c = AppCollection(java.util.UUID.randomUUID().toString(), name.trim().take(60), listOfNotNull(first))
+        saveCollections(_collections.value + c)
+        return c
+    }
+
+    fun importCollection(c: AppCollection) = saveCollections(_collections.value + c)
+
+    fun deleteCollection(id: String) = saveCollections(_collections.value.filterNot { it.id == id })
+
+    /** Adds [packageName] to the collection, or removes it if it is already there. */
+    fun toggleInCollection(id: String, packageName: String) = saveCollections(
+        _collections.value.map { c ->
+            if (c.id != id) c
+            else c.copy(packages = if (packageName in c.packages) c.packages - packageName else c.packages + packageName)
+        },
+    )
+
+    private fun saveCollections(list: List<AppCollection>) {
+        _collections.value = list
+        prefs.edit { putString(KEY_COLLECTIONS, json.encodeToString(ListSerializer(AppCollection.serializer()), list)) }
+    }
+
+    private fun loadCollections(): List<AppCollection> = prefs.getString(KEY_COLLECTIONS, null)
+        ?.let { runCatching { json.decodeFromString(ListSerializer(AppCollection.serializer()), it) }.getOrNull() }
+        .orEmpty()
+
     // ---- Last known updates (widget) ------------------------------------------------------
 
     fun saveUpdates(updates: List<AppUpdate>) = prefs.edit {
@@ -109,6 +159,7 @@ class LocalStore(context: Context) {
         private const val KEY_IGNORED = "ignored"
         private const val KEY_HISTORY = "history"
         private const val KEY_UPDATES = "updates"
+        private const val KEY_COLLECTIONS = "collections"
     }
 }
 

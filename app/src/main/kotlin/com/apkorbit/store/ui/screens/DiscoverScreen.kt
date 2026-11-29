@@ -69,6 +69,22 @@ class DiscoverViewModel(private val app: AppGraph) : ViewModel() {
         private set
     var categories by mutableStateOf<UiState<List<CategoryInfo>>>(UiState.Loading)
         private set
+    /** "Because you installed X": apps similar to a few of yours. */
+    var forYou by mutableStateOf<List<Pair<String, AppSection>>>(emptyList())
+        private set
+
+    init {
+        viewModelScope.launch {
+            val mine = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                app.installedApps.storeApps().ifEmpty { app.installedApps.deviceApps() }
+            }.shuffled().take(3)
+            forYou = mine.mapNotNull { local ->
+                runCatching { app.store.related(local.packageName).firstOrNull() }.getOrNull()
+                    ?.let { section -> local.label to section.copy(apps = section.apps.filter { it.packageName != local.packageName }.take(15)) }
+                    ?.takeIf { it.second.apps.isNotEmpty() }
+            }
+        }
+    }
 
     private val cache = mutableMapOf<String, Any>()
 
@@ -153,7 +169,14 @@ fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues, onCat
             DiscoverMode.FOR_YOU -> when (val s = vm.sections) {
                 UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
                 is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
-                is UiState.Ready -> items(s.data, key = { it.id + it.title }) { section -> SectionRow(section) { onApp(it.packageName) } }
+                is UiState.Ready -> {
+                    if (vm.type == ContentType.APPLICATION) {
+                        items(vm.forYou, key = { "because-" + it.first }) { (name, section) ->
+                            SectionRow(section.copy(title = stringResource(R.string.discover_because, name))) { onApp(it.packageName) }
+                        }
+                    }
+                    items(s.data, key = { it.id + it.title }) { section -> SectionRow(section) { onApp(it.packageName) } }
+                }
             }
             DiscoverMode.CATEGORIES -> when (val s = vm.categories) {
                 UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }

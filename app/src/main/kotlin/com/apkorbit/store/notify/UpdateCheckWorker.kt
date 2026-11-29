@@ -34,7 +34,10 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
                 if (settings.autoUpdate || installNow) {
                     updates.map {
                         graph.installs.install(it.app.packageName, it.newVersionCode, it.offerType, it.app.name, it.app.iconUrl, it.newVersionName)
-                    }.filterNotNull().joinAll()
+                    }.let { jobs ->
+                        // An update waiting for the user's OK must not hold the worker forever.
+                        kotlinx.coroutines.withTimeoutOrNull(9 * 60_000L) { jobs.joinAll() }
+                    }
                 } else if (settings.updateAlerts) {
                     graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
                 }

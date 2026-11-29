@@ -49,15 +49,41 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATES, false) == true) {
-            deepLinks.trySend(com.apkorbit.store.ui.Routes.UPDATES_LINK)
+        intent ?: return
+        val routes = com.apkorbit.store.ui.Routes
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) {
+            deepLinks.trySend(routes.UPDATES_LINK)
             return
         }
-        packageFrom(intent?.data)?.let { deepLinks.trySend(it) }
+        when (intent.action) {
+            ACTION_SEARCH -> return run { deepLinks.trySend(routes.SEARCH_LINK) }
+            ACTION_UPDATES -> return run { deepLinks.trySend(routes.UPDATES_LINK) }
+            ACTION_DOWNLOADS -> return run { deepLinks.trySend(routes.DOWNLOADS_LINK) }
+            ACTION_UPDATE_ALL -> {
+                androidx.work.WorkManager.getInstance(this).enqueue(
+                    androidx.work.OneTimeWorkRequestBuilder<com.apkorbit.store.notify.UpdateCheckWorker>()
+                        .setInputData(androidx.work.workDataOf(com.apkorbit.store.notify.UpdateCheckWorker.KEY_INSTALL_ALL to true)).build(),
+                )
+                deepLinks.trySend(routes.DOWNLOADS_LINK)
+                return
+            }
+        }
+        intent.data?.let { uri ->
+            com.apkorbit.store.data.local.AppCollection.fromLink(uri)?.let { collection ->
+                (application as OrbitApp).graph.local.importCollection(collection)
+                deepLinks.trySend(routes.COLLECTIONS_LINK)
+                return
+            }
+        }
+        packageFrom(intent.data)?.let { deepLinks.trySend(it) }
     }
 
     companion object {
         const val EXTRA_OPEN_UPDATES = "com.apkorbit.store.extra.OPEN_UPDATES"
+        const val ACTION_SEARCH = "com.apkorbit.store.action.SEARCH"
+        const val ACTION_UPDATES = "com.apkorbit.store.action.UPDATES"
+        const val ACTION_UPDATE_ALL = "com.apkorbit.store.action.UPDATE_ALL"
+        const val ACTION_DOWNLOADS = "com.apkorbit.store.action.DOWNLOADS"
 
         /** market://details?id=pkg and https://play.google.com/store/apps/details?id=pkg */
         fun packageFrom(uri: Uri?): String? {

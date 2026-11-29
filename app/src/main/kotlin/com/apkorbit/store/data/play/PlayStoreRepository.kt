@@ -134,12 +134,17 @@ class PlayStoreRepository(
         versionCode: Long,
         offerType: Int,
         certificateHash: String? = null,
+        base: PatchBase? = null,
     ): List<DownloadFile> = call {
+        // Describing the installed copy lets Play attach small delta patches to the files it changed.
         play.delivery.resolve(
             packageName = packageName,
             versionCode = versionCode,
             offerType = offerType,
             certificateHash = certificateHash,
+            installedVersionCode = base?.versionCode,
+            installedDerivedApkId = base?.derivedApkId,
+            installedFrostingId = base?.frostingId,
         ).map(PlayMapper::file)
     }
 
@@ -239,6 +244,14 @@ class PlayStoreRepository(
             name = d.title, description = d.description, imageUrl = d.imgUrl, coverUrl = d.coverImgUrl,
             sections = d.streamBundle.clusters.map(PlayMapper::section).filter { it.apps.isNotEmpty() },
         )
+    }
+
+    /** The app's promo video link (YouTube), from the full details page; needs the account. */
+    @Suppress("DEPRECATION")
+    suspend fun trailer(packageName: String): String? = call {
+        if (!isSignedIn) return@call null
+        val app = play.apps.fdfeDetails(packageName)
+        app.trailerUrl.ifBlank { app.videoArtwork.url }.ifBlank { null }
     }
 
     suspend fun profile(): Profile? = call {

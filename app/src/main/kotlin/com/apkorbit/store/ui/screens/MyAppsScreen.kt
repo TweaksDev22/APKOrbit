@@ -1,6 +1,13 @@
 package com.apkorbit.store.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.rounded.Download
+import com.apkorbit.store.ui.theme.glass
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.Alignment
@@ -164,7 +171,14 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: PaddingValues, startTab: Int = 0) {
+fun MyAppsScreen(
+    onApp: (String) -> Unit,
+    onSignIn: () -> Unit,
+    contentPadding: PaddingValues,
+    startTab: Int = 0,
+    onDownloads: () -> Unit = {},
+    onCollections: () -> Unit = {},
+) {
     val g = graph
     val vm = viewModel { MyAppsViewModel(g) }
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
@@ -176,7 +190,12 @@ fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: 
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { } } // back from elsewhere
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(stringResource(R.string.my_apps_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(20.dp, 16.dp))
+        val queue by g.installs.queue.collectAsState()
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
+            Text(stringResource(R.string.my_apps_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            HeaderButton(androidx.compose.material.icons.Icons.Rounded.CollectionsBookmark, null, onCollections)
+            HeaderButton(androidx.compose.material.icons.Icons.Rounded.Download, queue.size.takeIf { it > 0 }, onDownloads)
+        }
         val updatesCount = (vm.updates as? UiState.Ready)?.data?.size ?: 0
         val titles = listOf(
             stringResource(R.string.tab_updates) + if (updatesCount > 0) " ($updatesCount)" else "",
@@ -314,7 +333,9 @@ private fun UpdateMenu(onIgnoreVersion: () -> Unit, onIgnoreApp: () -> Unit) {
 @Composable
 private fun UpdateButton(state: InstallState, onUpdate: () -> Unit) {
     when (state) {
-        InstallState.Resolving, InstallState.Installing -> OrbitProgressRing(null)
+        InstallState.Resolving, InstallState.Installing, InstallState.Queued -> OrbitProgressRing(null)
+        is InstallState.Paused -> OrbitProgressRing(state.progress)
+        is InstallState.NeedsApproval -> Text("!", color = OrbitColors.Star, style = MaterialTheme.typography.titleLarge)
         is InstallState.Downloading -> OrbitProgressRing(state.progress)
         InstallState.Installed -> Text("✓", color = OrbitColors.Teal, style = MaterialTheme.typography.titleMedium)
         else -> GhostButton(stringResource(R.string.details_update), onUpdate)
@@ -389,5 +410,24 @@ private fun WishlistList(apps: List<AppSummary>, onApp: (String) -> Unit, paddin
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         }
         items(apps, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
+    }
+}
+
+/** A round glass button in the header, with an optional count badge. */
+@Composable
+private fun HeaderButton(icon: androidx.compose.ui.graphics.vector.ImageVector, badge: Int?, onClick: () -> Unit) {
+    Box(Modifier.padding(4.dp)) {
+        Box(
+            Modifier.size(42.dp).glass(androidx.compose.foundation.shape.CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(icon, null, tint = OrbitColors.Text) }
+        if (badge != null) {
+            Text(
+                "$badge", style = MaterialTheme.typography.labelMedium, color = OrbitColors.OnAccent,
+                modifier = Modifier.align(Alignment.TopEnd).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(OrbitColors.Accent).padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+        }
     }
 }

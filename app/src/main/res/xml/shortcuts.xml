@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press shortcuts on the launcher icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="search" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent android:action="com.apkorbit.store.action.SEARCH"
+            android:targetPackage="com.apkorbit.store" android:targetClass="com.apkorbit.store.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="updates" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_updates"
+        android:shortcutShortLabel="@string/shortcut_updates">
+        <intent android:action="com.apkorbit.store.action.UPDATES"
+            android:targetPackage="com.apkorbit.store" android:targetClass="com.apkorbit.store.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="update_all" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_updateall"
+        android:shortcutShortLabel="@string/shortcut_update_all">
+        <intent android:action="com.apkorbit.store.action.UPDATE_ALL"
+            android:targetPackage="com.apkorbit.store" android:targetClass="com.apkorbit.store.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="downloads" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_downloads"
+        android:shortcutShortLabel="@string/shortcut_downloads">
+        <intent android:action="com.apkorbit.store.action.DOWNLOADS"
+            android:targetPackage="com.apkorbit.store" android:targetClass="com.apkorbit.store.MainActivity" />
+    </shortcut>
+</shortcuts>
