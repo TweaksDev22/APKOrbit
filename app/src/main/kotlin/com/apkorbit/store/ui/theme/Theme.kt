@@ -6,55 +6,122 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** APKOrbit's own night palette: deep navy sky, electric blue and a teal "cloud" glow. */
-object OrbitColors {
-    val Night = Color(0xFF060A1A)
-    val Deep = Color(0xFF0D1426)
-    val Card = Color(0xFF141D35)
-    val CardHigh = Color(0xFF1B2644)
-    val Stroke = Color(0xFF26335A)
-    val Blue = Color(0xFF4C8DFF)
-    val Teal = Color(0xFF2EE6C5)
-    val Text = Color(0xFFEAF0FF)
-    val TextDim = Color(0xFF9AA6C7)
-    val Violet = Color(0xFF8B5CF6)
-    val Star = Color(0xFFFFC857)
-    val Danger = Color(0xFFFF6B81)
+/** Every color a theme can change. Screens read them through [OrbitColors]. */
+data class Palette(
+    val night: Color,
+    val deep: Color,
+    val stroke: Color,
+    val primary: Color,
+    val secondary: Color,
+    val tertiary: Color,
+    val text: Color,
+    val textDim: Color,
+    val onAccent: Color,
+    val bar: Color,
+    val glassTop: Color,
+    val glassBottom: Color,
+    val rimTop: Color,
+    val rimBottom: Color,
+    val isLight: Boolean = false,
+)
 
-    val Sky = Brush.verticalGradient(listOf(Color(0xFF0F1A3A), Night))
-    val Accent = Brush.linearGradient(listOf(Blue, Teal))
-    /** Soft halo; a gradient instead of Modifier.blur, which does nothing before Android 12. */
-    val Glow = Brush.radialGradient(listOf(Teal.copy(alpha = 0.35f), Blue.copy(alpha = 0.18f), Color.Transparent))
+/** The themes the user can pick in Settings. */
+enum class ThemeChoice(val palette: Palette) {
+    ORBIT(
+        Palette(
+            night = Color(0xFF060A1A), deep = Color(0xFF0D1426), stroke = Color(0xFF26335A),
+            primary = Color(0xFF4C8DFF), secondary = Color(0xFF2EE6C5), tertiary = Color(0xFF8B5CF6),
+            text = Color(0xFFEAF0FF), textDim = Color(0xFF9AA6C7), onAccent = Color(0xFF060A1A), bar = Color(0xE0101833),
+            glassTop = Color(0x21FFFFFF), glassBottom = Color(0x0DFFFFFF), rimTop = Color(0x61FFFFFF), rimBottom = Color(0x0FFFFFFF),
+        ),
+    ),
+    AURORA(
+        Palette(
+            night = Color(0xFF0B0618), deep = Color(0xFF150C28), stroke = Color(0xFF3A2858),
+            primary = Color(0xFFA855F7), secondary = Color(0xFFF472B6), tertiary = Color(0xFF22D3EE),
+            text = Color(0xFFF5EEFF), textDim = Color(0xFFB4A6CC), onAccent = Color(0xFF0B0618), bar = Color(0xE0180E2C),
+            glassTop = Color(0x21FFFFFF), glassBottom = Color(0x0DFFFFFF), rimTop = Color(0x61FFFFFF), rimBottom = Color(0x0FFFFFFF),
+        ),
+    ),
+    OCEAN(
+        Palette(
+            night = Color(0xFF031317), deep = Color(0xFF082128), stroke = Color(0xFF184450),
+            primary = Color(0xFF06B6D4), secondary = Color(0xFF34D399), tertiary = Color(0xFF3B82F6),
+            text = Color(0xFFE6FBFF), textDim = Color(0xFF93B8BF), onAccent = Color(0xFF031317), bar = Color(0xE00A2228),
+            glassTop = Color(0x21FFFFFF), glassBottom = Color(0x0DFFFFFF), rimTop = Color(0x61FFFFFF), rimBottom = Color(0x0FFFFFFF),
+        ),
+    ),
+    SUNSET(
+        Palette(
+            night = Color(0xFF14080B), deep = Color(0xFF221015), stroke = Color(0xFF4A2630),
+            primary = Color(0xFFFB7185), secondary = Color(0xFFFBBF24), tertiary = Color(0xFFF97316),
+            text = Color(0xFFFFF1EC), textDim = Color(0xFFC9A9A4), onAccent = Color(0xFF14080B), bar = Color(0xE0241016),
+            glassTop = Color(0x21FFFFFF), glassBottom = Color(0x0DFFFFFF), rimTop = Color(0x61FFFFFF), rimBottom = Color(0x0FFFFFFF),
+        ),
+    ),
+    DAYLIGHT(
+        Palette(
+            night = Color(0xFFE9EEFB), deep = Color(0xFFF4F6FD), stroke = Color(0xFFCCD5EC),
+            primary = Color(0xFF3B6CF6), secondary = Color(0xFF0FB39B), tertiary = Color(0xFFA78BFA),
+            text = Color(0xFF0F172A), textDim = Color(0xFF55607A), onAccent = Color(0xFFFFFFFF), bar = Color(0xE6FFFFFF),
+            glassTop = Color(0xB3FFFFFF), glassBottom = Color(0x73FFFFFF), rimTop = Color(0xFFFFFFFF), rimBottom = Color(0x4D8FA0C8),
+            isLight = true,
+        ),
+    ),
 }
 
-private val scheme = darkColorScheme(
-    primary = OrbitColors.Blue,
-    onPrimary = Color.White,
-    secondary = OrbitColors.Teal,
-    onSecondary = OrbitColors.Night,
-    background = OrbitColors.Night,
-    onBackground = OrbitColors.Text,
-    surface = OrbitColors.Deep,
-    onSurface = OrbitColors.Text,
-    surfaceVariant = OrbitColors.Card,
-    onSurfaceVariant = OrbitColors.TextDim,
-    surfaceContainer = OrbitColors.Card,
-    surfaceContainerHigh = OrbitColors.CardHigh,
-    outline = OrbitColors.Stroke,
-    outlineVariant = OrbitColors.Stroke,
-    error = OrbitColors.Danger,
-)
+/** The active theme. Reading it inside composition recomposes the app when it changes. */
+object ThemeState {
+    var choice by mutableStateOf(ThemeChoice.ORBIT)
+    val palette: Palette get() = choice.palette
+}
+
+/** The current theme's colors. Names are kept from the first, night-only design. */
+object OrbitColors {
+    val Night get() = ThemeState.palette.night
+    val Deep get() = ThemeState.palette.deep
+    val Stroke get() = ThemeState.palette.stroke
+    val Blue get() = ThemeState.palette.primary
+    val Teal get() = ThemeState.palette.secondary
+    val Violet get() = ThemeState.palette.tertiary
+    val Text get() = ThemeState.palette.text
+    val TextDim get() = ThemeState.palette.textDim
+    val OnAccent get() = ThemeState.palette.onAccent
+    val Bar get() = ThemeState.palette.bar
+    val Star = Color(0xFFFFC857)
+    val Danger = Color(0xFFFF5C77)
+
+    val Accent get() = Brush.linearGradient(listOf(Blue, Teal))
+}
+
+private fun schemeFor(p: Palette) = if (p.isLight) {
+    lightColorScheme(
+        primary = p.primary, onPrimary = p.onAccent, secondary = p.secondary, onSecondary = p.onAccent,
+        background = p.night, onBackground = p.text, surface = p.deep, onSurface = p.text,
+        surfaceVariant = p.deep, onSurfaceVariant = p.textDim, surfaceContainer = p.deep, surfaceContainerHigh = p.deep,
+        outline = p.stroke, outlineVariant = p.stroke, error = OrbitColors.Danger,
+    )
+} else {
+    darkColorScheme(
+        primary = p.primary, onPrimary = p.onAccent, secondary = p.secondary, onSecondary = p.onAccent,
+        background = p.night, onBackground = p.text, surface = p.deep, onSurface = p.text,
+        surfaceVariant = p.deep, onSurfaceVariant = p.textDim, surfaceContainer = p.deep, surfaceContainerHigh = p.deep,
+        outline = p.stroke, outlineVariant = p.stroke, error = OrbitColors.Danger,
+    )
+}
 
 private val type = Typography(
     headlineMedium = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp),
@@ -72,13 +139,12 @@ private val shapes = Shapes(
     large = RoundedCornerShape(26.dp),
 )
 
-/** Always dark, always right-to-left: the whole store is Arabic-first. */
+/** Text direction follows the chosen language (right-to-left for Arabic and Urdu). */
 @Composable
 fun OrbitTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes) {
-            // Gives every Text the light default color, not Material's fallback black.
-            CompositionLocalProvider(LocalContentColor provides OrbitColors.Text, content = content)
-        }
+    val palette = ThemeState.palette
+    MaterialTheme(colorScheme = schemeFor(palette), typography = type, shapes = shapes) {
+        // Gives every Text the theme's default color, not Material's fallback.
+        CompositionLocalProvider(LocalContentColor provides palette.text, content = content)
     }
 }

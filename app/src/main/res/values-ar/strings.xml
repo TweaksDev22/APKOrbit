@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Navigation -->
+    <string name="nav_discover">اكتشف</string>
+    <string name="nav_search">بحث</string>
+    <string name="nav_my_apps">تطبيقاتي</string>
+    <string name="nav_account">الحساب</string>
+
+    <!-- Sign in (microG) -->
+    <string name="sign_in_tagline">كل تطبيقات Google Play في مدار واحد</string>
+    <string name="sign_in_body">سجّل الدخول بحساب Google عن طريق microG لتتصفح التطبيقات وتثبّتها وتحدّثها وتشتريها.</string>
+    <string name="sign_in_saved">حسابات سجّلت بها من قبل</string>
+    <string name="sign_in_choose">اختيار حساب Google</string>
+    <string name="sign_in_add">إضافة حساب Google جديد</string>
+    <string name="sign_in_privacy">كلمة المرور تُكتب في microG فقط، وAPKOrbit لا يراها.</string>
+    <string name="sign_in_working">جارٍ ربط الحساب…</string>
+    <string name="sign_in_working_as">جارٍ تسجيل الدخول بـ %1$s…</string>
+    <string name="sign_in_failed">تعذّر تسجيل الدخول: %1$s</string>
+    <string name="microg_missing_title">microG غير مثبّت</string>
+    <string name="microg_missing_body">يحتاج APKOrbit إلى microG (GmsCore) لإدارة حسابات Google. ثبّته ثم ارجع واضغط \"تحقّق مرة أخرى\".</string>
+    <string name="microg_download">تنزيل microG</string>
+    <string name="microg_retry">تحقّق مرة أخرى</string>
+
+    <!-- Discover -->
+    <string name="discover_title">اكتشف</string>
+    <string name="discover_apps">تطبيقات</string>
+    <string name="discover_games">ألعاب</string>
+    <string name="discover_family">العائلة</string>
+
+    <!-- Search -->
+    <string name="search_hint">ابحث عن تطبيق أو لعبة</string>
+    <string name="search_empty">لا توجد نتائج لـ \"%1$s\"</string>
+    <string name="search_start">ابدأ بكتابة اسم تطبيق</string>
+    <string name="load_more">عرض المزيد</string>
+
+    <!-- Details -->
+    <string name="details_install">تثبيت</string>
+    <string name="details_update">تحديث</string>
+    <string name="details_open">فتح</string>
+    <string name="details_buy">شراء %1$s</string>
+    <string name="details_cancel">إلغاء</string>
+    <string name="details_resolving">جارٍ التحضير…</string>
+    <string name="details_speed">%1$s/ث</string>
+    <string name="details_eta">متبقٍ %1$s</string>
+    <string name="details_installing">جارٍ التثبيت…</string>
+    <string name="details_about">عن التطبيق</string>
+    <string name="details_whats_new">ما الجديد</string>
+    <string name="details_rating">التقييم</string>
+    <string name="details_downloads">التنزيلات</string>
+    <string name="details_size">الحجم</string>
+    <string name="details_version">الإصدار</string>
+    <string name="details_updated">آخر تحديث</string>
+    <string name="details_ads">يحتوي على إعلانات</string>
+    <string name="details_iap">مشتريات داخل التطبيق</string>
+    <string name="details_permissions">الأذونات (%1$d)</string>
+    <string name="details_unavailable">هذا التطبيق غير متاح لجهازك أو بلدك</string>
+    <string name="details_buy_web_note">سيُفتح موقع Google Play لإتمام الشراء بنفس الحساب، ثم ارجع إلى APKOrbit للتثبيت.</string>
+    <string name="details_buy_needs_account">سجّل الدخول بالحساب الذي ستشتري به أولاً.</string>
+    <string name="details_failed">فشل التثبيت: %1$s</string>
+    <string name="details_show_more">المزيد</string>
+    <string name="details_show_less">أقل</string>
+
+    <!-- My apps -->
+    <string name="my_apps_title">تطبيقاتي</string>
+    <string name="tab_updates">التحديثات</string>
+    <string name="tab_installed">من APKOrbit</string>
+    <string name="tab_library">مكتبتي</string>
+    <string name="updates_none">كل تطبيقاتك محدّثة</string>
+    <string name="updates_all">تحديث الكل (%1$d)</string>
+    <string name="installed_none">لم تثبّت أي تطبيق من APKOrbit بعد</string>
+    <string name="library_none">مكتبتك فارغة</string>
+    <string name="library_needs_account">سجّل الدخول لترى التطبيقات التي اشتريتها أو ثبّتها من قبل.</string>
+
+    <!-- Account -->
+    <string name="account_title">الحساب</string>
+    <string name="account_via_microg">متصل عبر microG</string>
+    <string name="account_accounts">حساباتك</string>
+    <string name="account_add">إضافة حساب Google</string>
+    <string name="account_remove">خروج</string>
+    <string name="account_active">نشط</string>
+    <string name="account_payments">الدفع</string>
+    <string name="account_about">عن APKOrbit</string>
+
+    <string name="account_appearance">المظهر</string>
+    <string name="account_language">اللغة</string>
+    <string name="theme_orbit">مداري</string>
+    <string name="theme_aurora">شفق</string>
+    <string name="theme_ocean">محيط</string>
+    <string name="theme_sunset">غروب</string>
+    <string name="theme_daylight">نهاري</string>
+    <string name="payments_inapp_title">الدفع داخل التطبيقات</string>
+    <string name="payments_ready">جاهز</string>
+    <string name="payments_missing">غير مثبّت</string>
+    <string name="payments_inapp_body">التطبيقات التي تثبّتها من APKOrbit مربوطة بمتجر Google Play، فمشترياتها الداخلية تتم عبر microG Companion بصفحة الدفع الرسمية من Google (بطاقة أو رصيد Google Play). تأكّد أن خيار الدفع داخل التطبيقات مفعّل في إعدادات Companion.</string>
+    <string name="payments_companion_missing">ثبّت microG Companion (بديل متجر Play من microG) لتعمل المشتريات داخل التطبيقات.</string>
+    <string name="payments_open_companion">فتح إعدادات الدفع في microG</string>
+    <string name="payments_paid_apps">التطبيقات المدفوعة: اشترِها مرة واحدة من صفحة Google Play بنفس الحساب، ثم ثبّتها وحدّثها من APKOrbit.</string>
+    <string name="about_version">الإصدار %1$s</string>
+    <string name="about_developed_by">تطوير</string>
+    <string name="about_copyright">© %1$d %2$s. جميع الحقوق محفوظة.</string>
+    <string name="about_oss">متجر مستقل غير تابع لشركة Google. يستخدم مكتبة gplayapi مفتوحة المصدر من Aurora OSS (رخصة GPL-3.0).</string>
+    <string name="sign_in_credit">تطوير TweaksDev22</string>
+
+    <!-- Common -->
+    <string name="retry">إعادة المحاولة</string>
+    <string name="sign_in">تسجيل الدخول</string>
+    <string name="free">مجاني</string>
+    <string name="error_network">لا يوجد اتصال بالإنترنت</string>
+    <string name="error_rate_limited">طلبات كثيرة، انتظر قليلاً ثم حاول</string>
+    <string name="error_needs_account">هذه الميزة تحتاج تسجيل الدخول</string>
+    <string name="error_not_found">التطبيق غير موجود</string>
+    <string name="error_not_purchased">لم تشترِ هذا التطبيق بهذا الحساب</string>
+    <string name="error_generic">حدث خطأ: %1$s</string>
+</resources>

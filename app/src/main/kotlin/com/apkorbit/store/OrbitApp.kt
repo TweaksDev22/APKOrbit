@@ -4,11 +4,13 @@ import android.app.Application
 import com.apkorbit.store.billing.PurchaseBridge
 import com.apkorbit.store.data.accounts.AccountStore
 import com.apkorbit.store.data.device.InstalledApps
+import com.apkorbit.store.data.settings.AppSettings
 import com.apkorbit.store.data.play.PlayStoreRepository
 import com.apkorbit.store.install.AppInstaller
 import com.apkorbit.store.install.Downloader
 import com.apkorbit.store.install.InstallManager
 import com.apkorbit.store.microg.MicrogAccounts
+import com.apkorbit.store.ui.theme.ThemeState
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -22,9 +24,14 @@ class OrbitApp : Application() {
     lateinit var graph: AppGraph
         private set
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(AppSettings.localized(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        ThemeState.choice = graph.settings.theme
         graph.refreshActiveAccount()
     }
 }
@@ -38,10 +45,12 @@ class AppGraph(app: Application) {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    val settings = AppSettings(app)
     val accounts = AccountStore(app)
     val microg = MicrogAccounts(app)
     val installedApps = InstalledApps(app)
-    val store = PlayStoreRepository(http, accounts)
+    // Play metadata (titles, descriptions) in the app's language.
+    val store = PlayStoreRepository(http, accounts, locale = { settings.language.locale })
     val purchases = PurchaseBridge(app)
     val installs = InstallManager(
         scope = scope,

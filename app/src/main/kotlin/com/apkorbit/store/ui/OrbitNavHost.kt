@@ -153,7 +153,7 @@ private fun PillBar(current: String?, nav: NavHostController) {
             .fillMaxWidth()
             .height(66.dp)
             .shadow(28.dp, CircleShape, ambientColor = OrbitColors.Blue, spotColor = OrbitColors.Teal)
-            .background(Color(0xE0101833), CircleShape) // keeps labels readable over scrolling content
+            .background(OrbitColors.Bar, CircleShape) // keeps labels readable over scrolling content
             .glass(CircleShape, strong = true)
             .padding(6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -181,7 +181,7 @@ private fun PillBar(current: String?, nav: NavHostController) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                val tint = if (selected) OrbitColors.Night else OrbitColors.TextDim
+                val tint = if (selected) OrbitColors.OnAccent else OrbitColors.TextDim
                 Icon(tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
                 Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, color = tint)
             }

@@ -43,6 +43,7 @@ import com.apkorbit.store.ui.components.GhostButton
 import com.apkorbit.store.ui.components.GlowButton
 import com.apkorbit.store.ui.components.Loading
 import com.apkorbit.store.ui.components.Message
+import com.apkorbit.store.ui.components.OrbitProgressRing
 import com.apkorbit.store.ui.components.formatBytes
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
@@ -55,7 +56,8 @@ import kotlinx.coroutines.withContext
 class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     var updates by mutableStateOf<UiState<List<AppUpdate>>>(UiState.Loading)
         private set
-    var installed by mutableStateOf<UiState<List<InstalledApps.LocalApp>>>(UiState.Loading)
+    /** Apps installed through APKOrbit, with their Play name and icon when available. */
+    var installed by mutableStateOf<UiState<List<Pair<InstalledApps.LocalApp, AppSummary?>>>>(UiState.Loading)
         private set
     var library by mutableStateOf<UiState<List<AppSummary>>>(UiState.Loading)
         private set
@@ -69,7 +71,13 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     }
 
     fun refreshInstalled() {
-        viewModelScope.launch { installed = load { withContext(Dispatchers.IO) { app.installedApps.list() } } }
+        viewModelScope.launch {
+            installed = load {
+                val local = withContext(Dispatchers.IO) { app.installedApps.list() }
+                val play = runCatching { app.store.summaries(local.map { it.packageName }) }.getOrDefault(emptyMap())
+                local.map { it to play[it.packageName] }
+            }
+        }
     }
 
     fun refreshUpdates() {
@@ -105,7 +113,7 @@ fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: 
         val titles = listOf(R.string.tab_updates, R.string.tab_installed, R.string.tab_library)
         PrimaryTabRow(
             selectedTabIndex = tab,
-            containerColor = OrbitColors.Night.copy(alpha = 0f),
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = OrbitColors.Text,
         ) {
             titles.forEachIndexed { i, title ->
@@ -150,13 +158,8 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
 @Composable
 private fun UpdateButton(state: InstallState, onUpdate: () -> Unit) {
     when (state) {
-        InstallState.Resolving, InstallState.Installing -> CircularProgressIndicator(Modifier.width(24.dp), color = OrbitColors.Teal, strokeWidth = 2.dp)
-        is InstallState.Downloading -> CircularProgressIndicator(
-            progress = { state.progress ?: 0f },
-            modifier = Modifier.width(24.dp),
-            color = OrbitColors.Teal,
-            strokeWidth = 2.dp,
-        )
+        InstallState.Resolving, InstallState.Installing -> OrbitProgressRing(null)
+        is InstallState.Downloading -> OrbitProgressRing(state.progress)
         InstallState.Installed -> Text("✓", color = OrbitColors.Teal, style = MaterialTheme.typography.titleMedium)
         else -> GhostButton(stringResource(R.string.details_update), onUpdate)
     }
@@ -171,10 +174,9 @@ private fun InstalledTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: 
             Message(stringResource(R.string.installed_none))
         } else {
             LazyColumn(contentPadding = padding) {
-                items(s.data, key = { it.packageName }) { local ->
-                    // Icons come from Play by package name; Play's own icon URL is not known offline.
+                items(s.data, key = { it.first.packageName }) { (local, play) ->
                     AppRow(
-                        AppSummary(local.packageName, local.label, local.packageName, "", 0f, true, ""),
+                        play?.copy(name = local.label) ?: AppSummary(local.packageName, local.label, local.packageName, "", 0f, true, ""),
                         onClick = { onApp(local.packageName) },
                         subtitle = local.versionName,
                         trailing = {},

@@ -158,7 +158,7 @@ fun GlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .padding(horizontal = 22.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) OrbitColors.Night else OrbitColors.TextDim, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) OrbitColors.OnAccent else OrbitColors.TextDim, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -226,7 +226,10 @@ fun Chip(text: String, modifier: Modifier = Modifier, color: Color = OrbitColors
     )
 }
 
-fun formatBytes(bytes: Long): String {
+/** Sizes are wrapped in a left-to-right isolate so "48.2 MB" never gets reordered inside Arabic text. */
+fun formatBytes(bytes: Long): String = "\u2066" + formatBytesRaw(bytes) + "\u2069"
+
+private fun formatBytesRaw(bytes: Long): String {
     if (bytes <= 0) return "—"
     val units = listOf("B", "KB", "MB", "GB")
     var value = bytes.toDouble()
@@ -236,4 +239,13 @@ fun formatBytes(bytes: Long): String {
         unit++
     }
     return if (unit <= 1) "${value.toInt()} ${units[unit]}" else String.format(Locale.US, "%.1f %s", value, units[unit])
+}
+
+/** 75 -> "1:15", 3700 -> "1:01:40" */
+fun formatDuration(seconds: Long): String {
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    val text = if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%d:%02d", m, s)
+    return "\u2066$text\u2069"
 }

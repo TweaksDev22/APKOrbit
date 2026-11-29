@@ -66,8 +66,6 @@ class SignInViewModel(private val app: AppGraph) : ViewModel() {
     sealed interface Step {
         data object Idle : Step
         data class Working(val email: String?) : Step
-        /** microG could not issue the Play token: confirm once on Google's own sign-in page. */
-        data class Confirm(val email: String) : Step
         data class Failed(val error: Throwable) : Step
         data object Done : Step
     }
@@ -101,25 +99,6 @@ class SignInViewModel(private val app: AppGraph) : ViewModel() {
             } catch (e: android.accounts.OperationCanceledException) {
                 Step.Idle
             } catch (e: Exception) {
-                // Stock microG asks Google with APKOrbit's own signature, which Google refuses
-                // (UNREGISTERED_ON_API_CONSOLE). Fall back to a one-time confirmation.
-                Step.Confirm(email)
-            }
-        }
-    }
-
-    /** Google's sign-in page set its `oauth_token` cookie. */
-    fun onGoogleCookie(pickedEmail: String, pageEmail: String?, cookie: String) {
-        if (step !is Step.Confirm) return
-        val email = pageEmail?.takeIf { '@' in it } ?: pickedEmail
-        step = Step.Working(email)
-        viewModelScope.launch {
-            step = try {
-                app.accounts.add(app.store.signInWithGoogleCookie(email, cookie))
-                Step.Done
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
                 Step.Failed(e)
             }
         }
@@ -144,9 +123,6 @@ class SignInViewModel(private val app: AppGraph) : ViewModel() {
         }
     }
 
-    fun cancelConfirm() {
-        step = Step.Idle
-    }
 }
 
 /**
@@ -167,15 +143,6 @@ fun SignInScreen(onDone: () -> Unit, onCancel: (() -> Unit)? = null) {
     }
 
     if (vm.step == SignInViewModel.Step.Done) LaunchedEffect(Unit) { onDone() }
-
-    (vm.step as? SignInViewModel.Step.Confirm)?.let { confirm ->
-        ConfirmWithGoogle(
-            email = confirm.email,
-            onCookie = { pageEmail, cookie -> vm.onGoogleCookie(confirm.email, pageEmail, cookie) },
-            onCancel = vm::cancelConfirm,
-        )
-        return
-    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -264,6 +231,11 @@ fun SignInScreen(onDone: () -> Unit, onCancel: (() -> Unit)? = null) {
                         color = OrbitColors.TextDim,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(Modifier.height(28.dp))
+                    Text(
+                        stringResource(R.string.sign_in_credit),
+                        style = MaterialTheme.typography.labelLarge.copy(brush = OrbitColors.Accent),
+                    )
                 }
             }
         }
@@ -285,7 +257,7 @@ private fun SavedAccount(account: StoredAccount, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(OrbitColors.Accent), contentAlignment = Alignment.Center) {
-            Text(account.displayName.take(1).uppercase(), color = OrbitColors.Night, style = MaterialTheme.typography.titleMedium)
+            Text(account.displayName.take(1).uppercase(), color = OrbitColors.OnAccent, style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -311,66 +283,3 @@ private fun MicrogMissing(onDownload: () -> Unit, onRetry: () -> Unit) {
         GhostButton(stringResource(R.string.microg_retry), onRetry, Modifier.fillMaxWidth())
     }
 }
-
-/**
- * Google's EmbeddedSetup page, the same sign-in Android shows when adding an account. The password
- * goes to Google only; APKOrbit just reads the `oauth_token` cookie the page sets at the end.
- */
-@android.annotation.SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun ConfirmWithGoogle(email: String, onCookie: (pageEmail: String?, cookie: String) -> Unit, onCancel: () -> Unit) {
-    androidx.activity.compose.BackHandler(onBack = onCancel)
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp).glass(MaterialTheme.shapes.medium).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.confirm_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.confirm_body, email), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
-            }
-            Text(
-                stringResource(R.string.details_cancel),
-                color = OrbitColors.Teal,
-                modifier = Modifier.clip(CircleShape).clickable(onClick = onCancel).padding(8.dp),
-            )
-        }
-        androidx.compose.ui.viewinterop.AndroidView(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp).clip(MaterialTheme.shapes.large),
-            factory = { ctx ->
-                val cookies = android.webkit.CookieManager.getInstance()
-                cookies.removeAllCookies(null)
-                android.webkit.WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.userAgentString = settings.userAgentString.replace("; wv", "")
-                    var delivered = false
-                    webViewClient = object : android.webkit.WebViewClient() {
-                        override fun onPageFinished(view: android.webkit.WebView, url: String) {
-                            if (delivered) return
-                            val cookie = cookies.getCookie("https://accounts.google.com")
-                                ?.split(';')?.map { it.trim() }
-                                ?.firstOrNull { it.startsWith("oauth_token=") }
-                                ?.substringAfter('=')
-                                ?: return
-                            delivered = true
-                            view.evaluateJavascript(EMAIL_JS) { raw -> onCookie(raw?.trim('"')?.takeIf { it != "null" }, cookie) }
-                        }
-                    }
-                    loadUrl("https://accounts.google.com/EmbeddedSetup")
-                }
-            },
-        )
-    }
-}
-
-/** Best effort: the address of the account that just signed in, if the page shows it. */
-private const val EMAIL_JS = """
-(function() {
-  var el = document.querySelector('[data-email]');
-  if (el) return el.getAttribute('data-email');
-  el = document.getElementById('profileIdentifier');
-  if (el) return el.textContent;
-  return null;
-})();
-"""

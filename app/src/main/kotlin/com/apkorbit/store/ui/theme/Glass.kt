@@ -25,10 +25,17 @@ import androidx.compose.ui.unit.dp
  * light at the top edge and fades towards the bottom.
  */
 object Glass {
-    val Fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.05f)))
-    val FillStrong = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.08f)))
-    val Rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f)))
-    val Solid = Color(0xFF1A2342) // for places that cannot be translucent, e.g. text fields
+    private val p get() = ThemeState.palette
+    val Fill get() = Brush.verticalGradient(listOf(p.glassTop, p.glassBottom))
+    val FillStrong get() = Brush.verticalGradient(listOf(p.glassTop.boost(), p.glassBottom.boost()))
+    val Rim get() = Brush.verticalGradient(listOf(p.rimTop, p.rimBottom))
+    /** Opaque stand-in for places that cannot be translucent, e.g. image placeholders. */
+    val Solid get() = p.deep
+    /** Text field fill, focused and not. */
+    val Field get() = p.glassTop
+    val FieldFocused get() = p.glassTop.boost()
+
+    private fun Color.boost() = copy(alpha = (alpha * 1.4f).coerceAtMost(1f))
 }
 
 fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp), strong: Boolean = false): Modifier =
@@ -50,9 +57,10 @@ fun OrbitBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
                 radius,
                 center,
             )
-            nebula(Offset(size.width * 0.85f, size.height * 0.08f), size.width * 0.75f, OrbitColors.Blue.copy(alpha = 0.32f))
-            nebula(Offset(size.width * 0.05f, size.height * 0.42f), size.width * 0.70f, OrbitColors.Violet.copy(alpha = 0.22f))
-            nebula(Offset(size.width * 0.80f, size.height * 0.88f), size.width * 0.80f, OrbitColors.Teal.copy(alpha = 0.18f))
+            val k = if (ThemeState.palette.isLight) 1.4f else 1f
+            nebula(Offset(size.width * 0.85f, size.height * 0.08f), size.width * 0.75f, OrbitColors.Blue.copy(alpha = 0.32f * k))
+            nebula(Offset(size.width * 0.05f, size.height * 0.42f), size.width * 0.70f, OrbitColors.Violet.copy(alpha = 0.22f * k))
+            nebula(Offset(size.width * 0.80f, size.height * 0.88f), size.width * 0.80f, OrbitColors.Teal.copy(alpha = 0.18f * k))
         }
         content()
     }

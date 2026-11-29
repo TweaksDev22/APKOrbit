@@ -4,10 +4,8 @@ import com.aurora.gplayapi.session.AuthenticatedSession
 import kotlinx.serialization.Serializable
 
 /**
- * One Google account, picked from microG. When microG could issue the Play token itself,
- * [aasToken] is null and microG is asked again on expiry. Stock microG cannot (Google only
- * gives Play tokens to Google-signed apps), so the user confirms the account once on Google's
- * page and [aasToken], a long-lived master token, renews the session from then on.
+ * One Google account from microG. APKOrbit keeps only the Play session; when it expires microG
+ * issues a fresh token silently. [aasToken] is only set for accounts saved by older builds.
  */
 @Serializable
 data class StoredAccount(

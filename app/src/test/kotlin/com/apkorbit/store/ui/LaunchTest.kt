@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(qualifiers = "ar-w411dp-h891dp-xxhdpi")
 class LaunchTest {
 
     @get:Rule
@@ -35,6 +35,7 @@ class LaunchTest {
     @Test
     fun withoutMicrogAsksToInstallIt() {
         launch { activity ->
+            screenshot(activity, "sign-in-no-microg.png")
             compose.onNodeWithText("APKOrbit").assertExists()
             compose.onNodeWithText("microG غير مثبّت").assertExists()
             compose.onNodeWithText("تنزيل microG").assertExists()

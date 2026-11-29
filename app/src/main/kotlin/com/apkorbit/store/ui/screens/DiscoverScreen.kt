@@ -103,7 +103,7 @@ private fun TypeChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        color = if (selected) OrbitColors.Night else OrbitColors.Text,
+        color = if (selected) OrbitColors.OnAccent else OrbitColors.Text,
         modifier = Modifier
             .clip(CircleShape)
             .then(if (selected) Modifier.background(OrbitColors.Accent) else Modifier.glass(CircleShape))

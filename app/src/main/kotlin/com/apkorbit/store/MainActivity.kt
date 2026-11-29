@@ -15,14 +15,28 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 class MainActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.apkorbit.store.data.settings.AppSettings.localized(newBase))
+    }
+
     private val deepLinks = Channel<String>(Channel.BUFFERED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         val graph = (application as OrbitApp).graph
         handle(intent)
+        enableEdgeToEdge()
         setContent {
+            // Status bar icons dark on the light theme, light on the dark ones.
+            val light = com.apkorbit.store.ui.theme.ThemeState.palette.isLight
+            androidx.compose.runtime.LaunchedEffect(light) {
+                val style = if (light) {
+                    androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                } else {
+                    androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             CompositionLocalProvider(LocalGraph provides graph) {
                 OrbitTheme { OrbitNavHost(deepLinks.receiveAsFlow()) }
             }

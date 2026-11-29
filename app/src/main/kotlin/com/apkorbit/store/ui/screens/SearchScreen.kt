@@ -58,6 +58,7 @@ import com.apkorbit.store.ui.components.Loading
 import com.apkorbit.store.ui.components.Message
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
+import com.apkorbit.store.ui.theme.Glass
 import com.apkorbit.store.ui.theme.OrbitColors
 import com.apkorbit.store.ui.theme.glass
 import kotlinx.coroutines.Job
@@ -154,10 +155,10 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(); vm.submit() }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White.copy(alpha = 0.10f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.07f),
+                focusedContainerColor = Glass.FieldFocused,
+                unfocusedContainerColor = Glass.Field,
                 focusedBorderColor = OrbitColors.Teal,
-                unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+                unfocusedBorderColor = OrbitColors.Stroke,
             ),
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
         )

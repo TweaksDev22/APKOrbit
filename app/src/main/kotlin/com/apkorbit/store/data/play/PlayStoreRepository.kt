@@ -37,7 +37,6 @@ class PlayStoreRepository(
     private val accounts: AccountSource,
     private val locale: () -> Locale = { Locale.getDefault() },
     private val device: DeviceProfile = DeviceRegistry.default,
-    private val exchanger: AasTokenExchanger = AasTokenExchanger(http),
 ) {
     private val engine = OkHttpEngine(http)
 
@@ -89,6 +88,13 @@ class PlayStoreRepository(
 
     suspend fun details(packageName: String): AppDetails = call {
         PlayMapper.details(play.apps.details(packageName))
+    }
+
+    /** Names and icons for packages, in one request; packages Play does not know are left out. */
+    suspend fun summaries(packageNames: List<String>): Map<String, AppSummary> = call {
+        if (packageNames.isEmpty()) return@call emptyMap()
+        packageNames.chunked(UPDATE_BATCH).flatMap { play.apps.details(it, ItemFields.SUMMARY) }
+            .associate { it.packageName to PlayMapper.summary(it) }
     }
 
     /**
@@ -160,15 +166,6 @@ class PlayStoreRepository(
      */
     suspend fun signIn(email: String, playToken: String): StoredAccount = call {
         StoredAccount(email = email, session = mint(email, playToken, TokenType.AUTH))
-    }
-
-    /**
-     * The one-time confirmation path: [oauthToken] is the cookie Google's sign-in page sets.
-     * It is exchanged for a long-lived AAS token, which mints this and every later session.
-     */
-    suspend fun signInWithGoogleCookie(email: String, oauthToken: String): StoredAccount = call {
-        val aas = exchanger.exchange(email, oauthToken, locale())
-        StoredAccount(email = email, session = mint(email, aas, TokenType.AAS), aasToken = aas)
     }
 
     /**

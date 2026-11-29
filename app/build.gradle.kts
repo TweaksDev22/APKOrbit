@@ -22,8 +22,8 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = 2
+        versionName = "0.3.0"
     }
 
     buildTypes {
@@ -40,6 +40,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // Only the languages APKOrbit is translated into; drops unused library translations.
+    androidResources {
+        localeFilters += listOf("en", "ar", "fr", "tr", "es")
     }
 
     testOptions {
@@ -72,8 +77,6 @@ dependencies {
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.robolectric)
-    testImplementation(libs.okhttp.mockwebserver)
-    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

@@ -40,12 +40,26 @@ class InstallManager(
                 )
                 // OBB expansion files go to shared storage, which needs extra permissions; APKs only for now.
                 val apks = files.filter { it.kind == DownloadFile.Kind.BASE || it.kind == DownloadFile.Kind.SPLIT }
+                var lastTime = System.nanoTime()
+                var lastBytes = 0L
+                var speed = 0.0
                 val local = downloader.download(packageName, versionCode, apks) { done, total ->
-                    set(packageName, InstallState.Downloading(if (total > 0) done.toFloat() / total else null, done, total))
+                    val now = System.nanoTime()
+                    val elapsed = (now - lastTime) / 1e9
+                    if (elapsed < 0.25 && done < total) return@download // ~4 updates a second is plenty
+                    val instant = (done - lastBytes) / elapsed.coerceAtLeast(1e-3)
+                    speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3 // smoothed
+                    lastTime = now
+                    lastBytes = done
+                    set(
+                        packageName,
+                        InstallState.Downloading(if (total > 0) done.toFloat() / total else null, done, total, speed.toLong()),
+                    )
                 }
                 set(packageName, InstallState.Installing)
                 when (val result = installer.install(packageName, local)) {
                     AppInstaller.Result.Success -> {
+                        installed.markStoreApp(packageName)
                         downloader.clear(packageName)
                         set(packageName, InstallState.Installed)
                     }

@@ -25,13 +25,16 @@ class AppInstaller(private val context: Context) {
     suspend fun install(packageName: String, apks: List<File>): Result = withContext(Dispatchers.IO) {
         require(apks.isNotEmpty()) { "No APKs to install" }
         val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(packageName)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
+        // Linked to the Play Store when the system allows it, so the app behaves as if it came from
+        // Google Play (licence checks, in-app billing through microG Companion). Falls back to
+        // APKOrbit as the installer if the system refuses.
+        val sessionId = try {
+            installer.createSession(params(packageName, linkToPlayStore = true))
+        } catch (_: SecurityException) {
+            installer.createSession(params(packageName, linkToPlayStore = false))
+        } catch (_: IllegalArgumentException) {
+            installer.createSession(params(packageName, linkToPlayStore = false))
         }
-        val sessionId = installer.createSession(params)
         val result = CompletableDeferred<Result>()
         pending[sessionId] = result
         try {
@@ -56,7 +59,20 @@ class AppInstaller(private val context: Context) {
         }
     }
 
+    private fun params(packageName: String, linkToPlayStore: Boolean) =
+        PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(packageName)
+            if (linkToPlayStore && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setInstallerPackageName(PLAY_STORE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setPackageSource(PackageInstaller.PACKAGE_SOURCE_STORE)
+            }
+        }
+
     internal companion object {
+        const val PLAY_STORE = "com.android.vending"
         const val EXTRA_SESSION = "com.apkorbit.store.extra.SESSION"
         val pending = java.util.concurrent.ConcurrentHashMap<Int, CompletableDeferred<Result>>()
     }

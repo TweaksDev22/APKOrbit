@@ -60,6 +60,8 @@ import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.GhostButton
 import com.apkorbit.store.ui.components.GlowButton
 import com.apkorbit.store.ui.components.Loading
+import com.apkorbit.store.ui.components.OrbitProgressBar
+import com.apkorbit.store.ui.components.formatDuration
 import com.apkorbit.store.ui.components.formatBytes
 import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
@@ -208,13 +210,17 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
 private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallState, onSignIn: () -> Unit, onOpen: () -> Unit) {
     val installed = vm.installedVersion
     when (install) {
-        InstallState.Resolving -> Progress(stringResource(R.string.details_resolving), null, vm::cancel)
-        is InstallState.Downloading -> Progress(
-            "${formatBytes(install.downloadedBytes)} / ${formatBytes(install.totalBytes)}",
-            install.progress,
-            vm::cancel,
+        InstallState.Resolving -> OrbitProgressBar(null, stringResource(R.string.details_resolving), null, vm::cancel)
+        is InstallState.Downloading -> OrbitProgressBar(
+            progress = install.progress,
+            title = "${formatBytes(install.downloadedBytes)} / ${formatBytes(install.totalBytes)}",
+            detail = listOfNotNull(
+                install.bytesPerSecond.takeIf { it > 0 }?.let { stringResource(R.string.details_speed, formatBytes(it)) },
+                install.secondsLeft?.let { stringResource(R.string.details_eta, formatDuration(it)) },
+            ).joinToString(" · ").ifBlank { null },
+            onCancel = vm::cancel,
         )
-        InstallState.Installing -> Progress(stringResource(R.string.details_installing), null, null)
+        InstallState.Installing -> OrbitProgressBar(null, stringResource(R.string.details_installing), null, null)
         else -> Column {
             if (install is InstallState.Failed) {
                 Text(stringResource(R.string.details_failed, install.message), color = OrbitColors.Danger, style = MaterialTheme.typography.bodyMedium)
@@ -238,28 +244,6 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
                 Spacer(Modifier.height(8.dp))
                 GhostButton(stringResource(R.string.sign_in), onSignIn, Modifier.fillMaxWidth())
             }
-        }
-    }
-}
-
-@Composable
-private fun Progress(label: String, progress: Float?, onCancel: (() -> Unit)?) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim, modifier = Modifier.weight(1f))
-            if (onCancel != null) {
-                Text(
-                    stringResource(R.string.details_cancel),
-                    color = OrbitColors.Teal,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clickable(onClick = onCancel).padding(8.dp),
-                )
-            }
-        }
-        if (progress == null) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small), color = OrbitColors.Teal, trackColor = OrbitColors.Stroke)
-        } else {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small), color = OrbitColors.Teal, trackColor = OrbitColors.Stroke)
         }
     }
 }
