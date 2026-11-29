@@ -1,28 +1,37 @@
 package com.apkorbit.store.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,7 +39,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.apkorbit.store.AppGraph
 import com.apkorbit.store.R
 import com.apkorbit.store.data.play.AppSection
+import com.apkorbit.store.data.play.AppSummary
+import com.apkorbit.store.data.play.CategoryInfo
+import com.apkorbit.store.data.play.ChartKind
 import com.apkorbit.store.ui.UiState
+import com.apkorbit.store.ui.components.AppRow
 import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.Loading
 import com.apkorbit.store.ui.components.SectionRow
@@ -38,76 +51,164 @@ import com.apkorbit.store.ui.graph
 import com.apkorbit.store.ui.load
 import com.apkorbit.store.ui.theme.OrbitColors
 import com.apkorbit.store.ui.theme.glass
+import coil3.compose.AsyncImage
 import com.aurora.gplayapi.model.ContentType
 import kotlinx.coroutines.launch
+
+/** What Discover shows under the type chips. */
+enum class DiscoverMode { FOR_YOU, TRENDING, TOP_FREE, TOP_PAID, TOP_GROSSING, CATEGORIES }
 
 class DiscoverViewModel(private val app: AppGraph) : ViewModel() {
     var type by mutableStateOf(ContentType.APPLICATION)
         private set
-    var state by mutableStateOf<UiState<List<AppSection>>>(UiState.Loading)
+    var mode by mutableStateOf(DiscoverMode.FOR_YOU)
+        private set
+    var sections by mutableStateOf<UiState<List<AppSection>>>(UiState.Loading)
+        private set
+    var chart by mutableStateOf<UiState<List<AppSummary>>>(UiState.Loading)
+        private set
+    var categories by mutableStateOf<UiState<List<CategoryInfo>>>(UiState.Loading)
         private set
 
-    private val cache = mutableMapOf<ContentType, List<AppSection>>()
+    private val cache = mutableMapOf<String, Any>()
 
     init { refresh() }
 
-    fun select(newType: ContentType) {
-        type = newType
-        refresh()
-    }
+    fun select(newType: ContentType) { type = newType; refresh() }
+    fun select(newMode: DiscoverMode) { mode = newMode; refresh() }
 
-    fun refresh() {
-        cache[type]?.let { state = UiState.Ready(it); return }
-        state = UiState.Loading
-        val requested = type
-        viewModelScope.launch {
-            val result = load { app.store.home(requested) }
-            if (result is UiState.Ready) cache[requested] = result.data
-            if (requested == type) state = result
+    @Suppress("UNCHECKED_CAST")
+    fun refresh(force: Boolean = false) {
+        val key = "$type/$mode"
+        val t = type
+        val m = mode
+        if (force) cache.remove(key)
+        when (m) {
+            DiscoverMode.FOR_YOU -> {
+                (cache[key] as? List<AppSection>)?.let { sections = UiState.Ready(it); return }
+                sections = UiState.Loading
+                viewModelScope.launch {
+                    val r = load { app.store.home(t) }
+                    if (r is UiState.Ready) cache[key] = r.data
+                    if (key == "$type/$mode") sections = r
+                }
+            }
+            DiscoverMode.CATEGORIES -> {
+                (cache[key] as? List<CategoryInfo>)?.let { categories = UiState.Ready(it); return }
+                categories = UiState.Loading
+                viewModelScope.launch {
+                    val r = load { app.store.categories(t) }
+                    if (r is UiState.Ready) cache[key] = r.data
+                    if (key == "$type/$mode") categories = r
+                }
+            }
+            else -> {
+                (cache[key] as? List<AppSummary>)?.let { chart = UiState.Ready(it); return }
+                chart = UiState.Loading
+                val kind = when (m) {
+                    DiscoverMode.TRENDING -> ChartKind.TRENDING
+                    DiscoverMode.TOP_PAID -> ChartKind.TOP_PAID
+                    DiscoverMode.TOP_GROSSING -> ChartKind.TOP_GROSSING
+                    else -> ChartKind.TOP_FREE
+                }
+                viewModelScope.launch {
+                    val r = load { app.store.chart(t, kind) }
+                    if (r is UiState.Ready) cache[key] = r.data
+                    if (key == "$type/$mode") chart = r
+                }
+            }
         }
     }
 }
 
 @Composable
-fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
+fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues, onCategory: (String, String) -> Unit = { _, _ -> }) {
     val g = graph
     val vm = viewModel { DiscoverViewModel(g) }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
-            item {
-                Text(
-                    stringResource(R.string.discover_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp),
-                )
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TypeChip(stringResource(R.string.discover_apps), vm.type == ContentType.APPLICATION) { vm.select(ContentType.APPLICATION) }
-                    TypeChip(stringResource(R.string.discover_games), vm.type == ContentType.GAME) { vm.select(ContentType.GAME) }
-                    TypeChip(stringResource(R.string.discover_family), vm.type == ContentType.FAMILY) { vm.select(ContentType.FAMILY) }
+    val modes = listOf(
+        DiscoverMode.FOR_YOU to R.string.discover_for_you,
+        DiscoverMode.TRENDING to R.string.discover_trending,
+        DiscoverMode.TOP_FREE to R.string.discover_top_free,
+        DiscoverMode.TOP_PAID to R.string.discover_top_paid,
+        DiscoverMode.TOP_GROSSING to R.string.discover_top_grossing,
+        DiscoverMode.CATEGORIES to R.string.discover_categories,
+    )
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        item {
+            Text(
+                stringResource(R.string.discover_title),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            )
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(stringResource(R.string.discover_apps), vm.type == ContentType.APPLICATION) { vm.select(ContentType.APPLICATION) }
+                FilterChip(stringResource(R.string.discover_games), vm.type == ContentType.GAME) { vm.select(ContentType.GAME) }
+                FilterChip(stringResource(R.string.discover_family), vm.type == ContentType.FAMILY) { vm.select(ContentType.FAMILY) }
+            }
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(modes) { (m, label) -> ModeChip(stringResource(label), vm.mode == m) { vm.select(m) } }
+            }
+        }
+        when (vm.mode) {
+            DiscoverMode.FOR_YOU -> when (val s = vm.sections) {
+                UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
+                is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
+                is UiState.Ready -> items(s.data, key = { it.id + it.title }) { section -> SectionRow(section) { onApp(it.packageName) } }
+            }
+            DiscoverMode.CATEGORIES -> when (val s = vm.categories) {
+                UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
+                is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
+                is UiState.Ready -> items(s.data.chunked(2)) { pair ->
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onCategory(c.browseUrl, c.title) } }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
-            when (val s = vm.state) {
-                UiState.Loading -> item { Loading(Modifier.fillMaxSize().height(320.dp)) }
-                is UiState.Error -> item { ErrorMessage(s.error, vm::refresh, Modifier.fillMaxSize().height(360.dp)) }
-                is UiState.Ready -> items(s.data, key = { it.id }) { section ->
-                    SectionRow(section) { onApp(it.packageName) }
+            else -> when (val s = vm.chart) {
+                UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
+                is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
+                is UiState.Ready -> itemsIndexed(s.data, key = { _, a -> a.packageName }) { i, app ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+                        Text(
+                            "${i + 1}",
+                            style = MaterialTheme.typography.titleMedium.copy(brush = if (i < 3) OrbitColors.Accent else null),
+                            fontWeight = FontWeight.Bold,
+                            color = if (i < 3) androidx.compose.ui.graphics.Color.Unspecified else OrbitColors.TextDim,
+                            modifier = Modifier.width(28.dp),
+                        )
+                        Box(Modifier.weight(1f)) { AppRow(app, onClick = { onApp(app.packageName) }) }
+                    }
                 }
             }
-            item { Spacer(Modifier.height(8.dp)) }
         }
     }
 }
 
 @Composable
-private fun TypeChip(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun ModeChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        color = if (selected) OrbitColors.OnAccent else OrbitColors.Text,
-        modifier = Modifier
-            .clip(CircleShape)
-            .then(if (selected) Modifier.background(OrbitColors.Accent) else Modifier.glass(CircleShape))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
+        color = if (selected) OrbitColors.Teal else OrbitColors.TextDim,
+        modifier = Modifier.clip(CircleShape)
+            .then(if (selected) Modifier.glass(CircleShape, strong = true) else Modifier)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
     )
+}
+
+@Composable
+private fun CategoryTile(c: CategoryInfo, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.height(64.dp).glass(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (c.imageUrl.isNotBlank()) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(OrbitColors.Accent), contentAlignment = Alignment.Center) {
+                AsyncImage(c.imageUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(c.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }

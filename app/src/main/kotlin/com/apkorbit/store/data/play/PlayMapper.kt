@@ -5,6 +5,8 @@ import com.aurora.gplayapi.model.AppFile
 import com.aurora.gplayapi.model.DataSafetyEntryType
 import com.aurora.gplayapi.model.DataSafetyReport
 import com.aurora.gplayapi.model.Restriction
+import com.aurora.gplayapi.model.Review
+import com.aurora.gplayapi.model.ReviewCluster
 import com.aurora.gplayapi.model.StreamCluster
 
 internal object PlayMapper {
@@ -39,7 +41,16 @@ internal object PlayMapper {
         shareUrl = app.shareUrl,
         installable = app.restriction == Restriction.AVAILABLE,
         beta = app.testingProgram?.takeIf { it.isAvailable }?.let { AppDetails.Beta(it.isSubscribed, it.email) },
+        developerId = app.developerId,
+        stars = with(app.rating) { listOf(fiveStar, fourStar, threeStar, twoStar, oneStar) }.takeIf { it.sum() > 0 }.orEmpty(),
     )
+
+    fun review(r: Review) = UserReview(
+        id = r.commentId, author = r.userName, avatarUrl = r.userPhotoUrl, rating = r.rating,
+        title = r.title, comment = r.comment, timeMillis = r.timeStamp, appVersion = r.appVersion, reply = r.replyText,
+    )
+
+    fun reviewPage(cluster: ReviewCluster) = ReviewPage(cluster.reviews.map(::review), cluster.nextPageUrl.ifBlank { null })
 
     fun privacy(report: DataSafetyReport): PrivacyReport {
         fun sections(type: DataSafetyEntryType) = report.entries.filter { it.type == type }.flatMap { entry ->

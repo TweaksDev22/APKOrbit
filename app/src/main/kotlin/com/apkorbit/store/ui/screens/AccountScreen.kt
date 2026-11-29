@@ -44,6 +44,8 @@ import com.apkorbit.store.ui.theme.ThemeChoice
 import com.apkorbit.store.ui.theme.ThemeState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Wifi
@@ -58,7 +60,7 @@ import com.apkorbit.store.ui.theme.glass
 import coil3.compose.AsyncImage
 
 @Composable
-fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
+fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHistory: () -> Unit = {}) {
     val g = graph
     val accounts by g.accounts.accounts.collectAsState()
     val active by g.accounts.active.collectAsState()
@@ -161,6 +163,18 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
                 }
             }
             null -> Unit
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large).clickable(onClick = onHistory)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.History, null, tint = OrbitColors.Teal)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.history_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = OrbitColors.TextDim)
         }
 
         SectionTitle(stringResource(R.string.account_payments))

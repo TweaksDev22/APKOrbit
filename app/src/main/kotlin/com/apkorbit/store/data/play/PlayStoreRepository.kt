@@ -3,6 +3,8 @@ package com.apkorbit.store.data.play
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.api.MyAppsType
+import com.aurora.gplayapi.api.TopChartType
+import com.aurora.gplayapi.model.Review
 import com.aurora.gplayapi.device.DeviceProfile
 import com.aurora.gplayapi.device.DeviceRegistry
 import com.aurora.gplayapi.engine.OkHttpEngine
@@ -175,6 +177,68 @@ class PlayStoreRepository(
     /** Google Play's Data safety report. Uses the web lane, so it works without an account. */
     suspend fun privacy(packageName: String): PrivacyReport = call {
         PlayMapper.privacy(web.dataSafety.fetch(packageName))
+    }
+
+    // ---- Reviews (account) -----------------------------------------------------------------
+
+    suspend fun reviews(packageName: String, filter: ReviewFilter): ReviewPage = call {
+        val f = when (filter) {
+            ReviewFilter.ALL -> Review.Filter.ALL
+            ReviewFilter.NEWEST -> Review.Filter.NEWEST
+            ReviewFilter.POSITIVE -> Review.Filter.POSITIVE
+            ReviewFilter.CRITICAL -> Review.Filter.CRITICAL
+        }
+        PlayMapper.reviewPage(play.reviews.reviews(packageName, f))
+    }
+
+    suspend fun moreReviews(cursor: String): ReviewPage = call { PlayMapper.reviewPage(play.reviews.next(cursor)) }
+
+    suspend fun myReview(packageName: String): UserReview? = call {
+        if (!isSignedIn) return@call null
+        play.reviews.userReview(packageName)?.takeIf { it.rating > 0 }?.let(PlayMapper::review)
+    }
+
+    suspend fun writeReview(packageName: String, rating: Int, title: String, comment: String): UserReview = call {
+        requireAccount("reviews")
+        PlayMapper.review(play.reviews.add(packageName, title, comment, rating))
+    }
+
+    suspend fun deleteReview(packageName: String) = call {
+        requireAccount("reviews")
+        play.reviews.delete(packageName)
+    }
+
+    // ---- Charts, categories, related, developer (web lane unless noted) ---------------------
+
+    suspend fun chart(type: ContentType, kind: ChartKind): List<AppSummary> = call {
+        val chart = when (kind) {
+            ChartKind.TOP_FREE -> TopChartType.TOP_SELLING_FREE
+            ChartKind.TOP_PAID -> TopChartType.TOP_SELLING_PAID
+            ChartKind.TOP_GROSSING -> TopChartType.TOP_GROSSING
+            ChartKind.TRENDING -> TopChartType.MOVERS_SHAKERS
+        }
+        web.charts.cluster(type.value, chart).apps.map(PlayMapper::summary)
+    }
+
+    suspend fun categories(type: ContentType): List<CategoryInfo> = call {
+        web.categories.all(type).map { CategoryInfo(it.title, it.imageUrl, it.browseUrl) }
+    }
+
+    suspend fun category(browseUrl: String): List<AppSection> = call {
+        web.categories.stream(browseUrl).clusters.map(PlayMapper::section).filter { it.apps.isNotEmpty() }
+    }
+
+    suspend fun related(packageName: String): List<AppSection> = call {
+        web.apps.relatedClusters(packageName).map(PlayMapper::section).filter { it.apps.isNotEmpty() }
+    }
+
+    /** A developer's page; needs the account (device lane). */
+    suspend fun developer(developerId: String): DeveloperPage = call {
+        val d = play.apps.developerStream(developerId)
+        DeveloperPage(
+            name = d.title, description = d.description, imageUrl = d.imgUrl, coverUrl = d.coverImgUrl,
+            sections = d.streamBundle.clusters.map(PlayMapper::section).filter { it.apps.isNotEmpty() },
+        )
     }
 
     suspend fun profile(): Profile? = call {

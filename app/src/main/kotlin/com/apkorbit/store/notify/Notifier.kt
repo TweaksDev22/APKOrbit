@@ -97,8 +97,8 @@ class Notifier(appContext: Context) {
         NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(context.getString(R.string.notif_updates_title, count))
-            .setContentText(names.take(4).joinToString("، "))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(names.joinToString("، ")))
+            .setContentText(names.take(4).joinToString(AppSettings(appContext).language.comma))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(names.joinToString(AppSettings(appContext).language.comma)))
             .setAutoCancel(true)
             .setContentIntent(
                 PendingIntent.getActivity(

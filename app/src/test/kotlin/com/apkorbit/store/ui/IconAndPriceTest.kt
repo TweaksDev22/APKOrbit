@@ -46,6 +46,28 @@ class IconAndPriceTest {
     }
 
     @Test
+    fun rendersTheWidget() {
+        val app = context as com.apkorbit.store.OrbitApp
+        app.graph.local.saveUpdates(
+            listOf("WhatsApp", "Telegram", "Spotify", "Chrome").mapIndexed { i, n ->
+                com.apkorbit.store.data.play.AppUpdate(com.apkorbit.store.data.play.AppSummary("p$i", n, "", "", 0f, true, ""), 1, 2, "2", 1, 0, "")
+            },
+        )
+        val m = AppWidgetManagerHelper.views(context)
+        val host = android.widget.FrameLayout(context)
+        val view = m.apply(context, host)
+        val w = 1080; val h = 560
+        view.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, w, h)
+        val bitmap = Bitmap.createBitmap(w + 80, h + 80, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFF2B3A55.toInt())
+        canvas.translate(40f, 40f)
+        view.draw(canvas)
+        File("build/screenshots").apply { mkdirs() }.resolve("widget.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
     fun rendersEveryThemedIcon() {
         val names = listOf("orbit", "dark", "aurora", "ocean", "sunset", "daylight")
         val size = 288

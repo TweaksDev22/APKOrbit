@@ -77,6 +77,13 @@ object Routes {
     /** Not a route: sent through deep links by the "updates available" notification. */
     const val UPDATES_LINK = "__updates__"
     fun details(pkg: String) = "app/$pkg"
+    const val REVIEWS = "reviews/{pkg}"
+    const val CATEGORY = "category?url={url}&title={title}"
+    const val DEVELOPER = "developer/{id}?name={name}"
+    const val HISTORY = "history"
+    fun reviews(pkg: String) = "reviews/$pkg"
+    fun category(url: String, title: String) = "category?url=${android.net.Uri.encode(url)}&title=${android.net.Uri.encode(title)}"
+    fun developer(id: String, name: String) = "developer/${android.net.Uri.encode(id)}?name=${android.net.Uri.encode(name)}"
 }
 
 private data class Tab(val route: String, val label: Int, val icon: ImageVector)
@@ -138,18 +145,63 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             composable(Routes.ADD_ACCOUNT) {
                 SignInScreen(onDone = { nav.popBackStack() }, onCancel = { nav.popBackStack() })
             }
-            composable(Routes.DISCOVER) { DiscoverScreen(onApp = { nav.navigate(Routes.details(it)) }, contentPadding = barSpace) }
+            composable(Routes.DISCOVER) {
+                DiscoverScreen(
+                    onApp = { nav.navigate(Routes.details(it)) },
+                    contentPadding = barSpace,
+                    onCategory = { url, title -> nav.navigate(Routes.category(url, title)) },
+                )
+            }
             composable(Routes.SEARCH) { SearchScreen(onApp = { nav.navigate(Routes.details(it)) }, contentPadding = barSpace) }
             composable(Routes.MY_APPS) {
                 MyAppsScreen(onApp = { nav.navigate(Routes.details(it)) }, onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) }, contentPadding = barSpace)
             }
-            composable(Routes.ACCOUNT) { AccountScreen(onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) }, contentPadding = barSpace) }
+            composable(Routes.ACCOUNT) {
+                AccountScreen(
+                    onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
+                    contentPadding = barSpace,
+                    onHistory = { nav.navigate(Routes.HISTORY) },
+                )
+            }
             composable(Routes.DETAILS, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) { e ->
                 DetailsScreen(
                     packageName = e.arguments?.getString("pkg").orEmpty(),
                     onBack = { nav.popBackStack() },
                     onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) },
+                    onApp = { nav.navigate(Routes.details(it)) },
+                    onDeveloper = { id, name -> nav.navigate(Routes.developer(id, name)) },
+                    onReviews = { nav.navigate(Routes.reviews(it)) },
                 )
+            }
+            composable(Routes.REVIEWS, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) { e ->
+                com.apkorbit.store.ui.screens.ReviewsScreen(e.arguments?.getString("pkg").orEmpty(), onBack = { nav.popBackStack() })
+            }
+            composable(
+                Routes.CATEGORY,
+                arguments = listOf(
+                    navArgument("url") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { e ->
+                com.apkorbit.store.ui.screens.CategoryScreen(
+                    e.arguments?.getString("url").orEmpty(), e.arguments?.getString("title").orEmpty(),
+                    onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
+                )
+            }
+            composable(
+                Routes.DEVELOPER,
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { e ->
+                com.apkorbit.store.ui.screens.DeveloperScreen(
+                    e.arguments?.getString("id").orEmpty(), e.arguments?.getString("name").orEmpty(),
+                    onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.HISTORY) {
+                com.apkorbit.store.ui.screens.HistoryScreen(onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() })
             }
         }
 

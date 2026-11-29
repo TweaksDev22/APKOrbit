@@ -1,6 +1,9 @@
 package com.apkorbit.store.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +65,10 @@ typealias Listed = Pair<InstalledApps.LocalApp, AppSummary?>
 class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     var updates by mutableStateOf<UiState<List<AppUpdate>>>(UiState.Loading)
         private set
+    /** Updates the user chose to skip; shown folded at the end of the list. */
+    var ignoredUpdates by mutableStateOf<List<AppUpdate>>(emptyList())
+        private set
+    private var allUpdates: List<AppUpdate> = emptyList()
     var store by mutableStateOf<UiState<List<Listed>>>(UiState.Loading)
         private set
     var device by mutableStateOf<UiState<List<Listed>>>(UiState.Loading)
@@ -91,9 +98,15 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
             val play = runCatching { app.store.summaries(apps.map { it.packageName }) }.getOrDefault(emptyMap())
             device = UiState.Ready(apps.map { it to play[it.packageName] })
             store = UiState.Ready(apps.filter { it.packageName in storeNames }.map { it to play[it.packageName] })
-            updates = load {
+            val result = load {
                 app.store.checkUpdates(apps.map { com.apkorbit.store.data.play.InstalledPackage(it.packageName, it.versionCode) })
                     .sortedBy { it.app.name.lowercase() }
+            }
+            if (result is UiState.Ready) {
+                allUpdates = result.data
+                applyIgnored()
+            } else {
+                updates = result
             }
             refreshing = false
         }
@@ -129,7 +142,22 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
         viewModelScope.launch { library = load { app.store.library() } }
     }
 
-    fun update(u: AppUpdate) = app.installs.install(u.app.packageName, u.newVersionCode, u.offerType, u.app.name)
+    private fun applyIgnored() {
+        val (show, hidden) = app.local.partition(allUpdates)
+        updates = UiState.Ready(show)
+        ignoredUpdates = hidden
+        app.local.saveUpdates(show)
+        widgetRefresh()
+    }
+
+    private fun widgetRefresh() = com.apkorbit.store.widget.UpdatesWidget.refresh(app.appContext)
+
+    fun ignoreVersion(u: AppUpdate) { app.local.ignoreVersion(u.app.packageName, u.newVersionCode); applyIgnored() }
+    fun ignoreApp(u: AppUpdate) { app.local.ignoreApp(u.app.packageName); applyIgnored() }
+    fun unignore(u: AppUpdate) { app.local.unignore(u.app.packageName); applyIgnored() }
+
+    fun update(u: AppUpdate) =
+        app.installs.install(u.app.packageName, u.newVersionCode, u.offerType, u.app.name, u.app.iconUrl, u.newVersionName)
 
     fun updateAll() = (updates as? UiState.Ready)?.data?.forEach(::update)
 }
@@ -216,7 +244,10 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
         UiState.Loading -> Loading()
         is UiState.Error -> Scrollable { ErrorMessage(s.error, { vm.refresh(force = true) }, Modifier.fillMaxWidth().padding(top = 80.dp)) }
         is UiState.Ready -> if (s.data.isEmpty()) {
-            Scrollable { Message(stringResource(R.string.updates_none), Modifier.fillMaxWidth().padding(top = 80.dp)) }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                item { Message(stringResource(R.string.updates_none), Modifier.fillMaxWidth().padding(top = 60.dp)) }
+                ignoredSection(vm)
+            }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
                 item {
@@ -227,10 +258,55 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
                         u.app,
                         onClick = { onApp(u.app.packageName) },
                         subtitle = "${u.newVersionName} · ${formatBytes(u.downloadBytes)}",
-                        trailing = { UpdateButton(states[u.app.packageName] ?: InstallState.Idle) { vm.update(u) } },
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                UpdateButton(states[u.app.packageName] ?: InstallState.Idle) { vm.update(u) }
+                                UpdateMenu(onIgnoreVersion = { vm.ignoreVersion(u) }, onIgnoreApp = { vm.ignoreApp(u) })
+                            }
+                        },
                     )
                 }
+                ignoredSection(vm)
             }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.ignoredSection(vm: MyAppsViewModel) {
+    if (vm.ignoredUpdates.isEmpty()) return
+    item {
+        Text(
+            stringResource(R.string.ignored_title, vm.ignoredUpdates.size),
+            style = MaterialTheme.typography.labelLarge, color = OrbitColors.TextDim,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+        )
+    }
+    items(vm.ignoredUpdates, key = { "ignored-" + it.app.packageName }) { u ->
+        AppRow(
+            u.app,
+            onClick = {},
+            subtitle = u.newVersionName,
+            trailing = { androidx.compose.material3.TextButton(onClick = { vm.unignore(u) }) { Text(stringResource(R.string.ignored_restore), color = OrbitColors.Teal) } },
+        )
+    }
+}
+
+@Composable
+private fun UpdateMenu(onIgnoreVersion: () -> Unit, onIgnoreApp: () -> Unit) {
+    var open by androidx.compose.runtime.remember { mutableStateOf(false) }
+    Box {
+        androidx.compose.material3.IconButton(onClick = { open = true }) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.MoreVert, null, tint = OrbitColors.TextDim)
+        }
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, containerColor = OrbitColors.Deep) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(R.string.ignore_version)) },
+                onClick = { open = false; onIgnoreVersion() },
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(R.string.ignore_app)) },
+                onClick = { open = false; onIgnoreApp() },
+            )
         }
     }
 }

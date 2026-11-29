@@ -17,6 +17,9 @@ enum class AppLanguage(val tag: String, val nativeName: String) {
 
     val locale: Locale get() = Locale.forLanguageTag(tag)
 
+    /** List separator: the Arabic comma for Arabic. */
+    val comma: String get() = if (this == ARABIC) "، " else ", "
+
     companion object {
         fun fromTag(tag: String?) = entries.firstOrNull { it.tag == tag } ?: ARABIC
     }

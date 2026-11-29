@@ -36,6 +36,9 @@ data class AppDetails(
     val installable: Boolean,
     /** The app's beta (testing) program, when it has one open to this account. */
     val beta: Beta? = null,
+    val developerId: String = "",
+    /** Count of 5,4,3,2,1-star ratings, in that order. */
+    val stars: List<Long> = emptyList(),
 ) {
     data class Beta(val subscribed: Boolean, val email: String)
 }
@@ -108,3 +111,32 @@ sealed class StoreError(message: String, cause: Throwable? = null) : Exception(m
     class Network(cause: Throwable) : StoreError(cause.message ?: "Network error", cause)
     class Other(cause: Throwable) : StoreError(cause.message ?: cause.toString(), cause)
 }
+
+data class UserReview(
+    val id: String,
+    val author: String,
+    val avatarUrl: String,
+    val rating: Int,
+    val title: String,
+    val comment: String,
+    val timeMillis: Long,
+    val appVersion: String,
+    val reply: String,
+)
+
+data class ReviewPage(val reviews: List<UserReview>, val next: String?)
+
+enum class ReviewFilter { ALL, NEWEST, POSITIVE, CRITICAL }
+
+/** Google Play's top charts. */
+enum class ChartKind { TOP_FREE, TOP_PAID, TOP_GROSSING, TRENDING }
+
+data class CategoryInfo(val title: String, val imageUrl: String, val browseUrl: String)
+
+data class DeveloperPage(
+    val name: String,
+    val description: String,
+    val imageUrl: String,
+    val coverUrl: String,
+    val sections: List<AppSection>,
+)

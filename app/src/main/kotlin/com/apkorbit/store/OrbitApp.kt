@@ -47,6 +47,7 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider {
 
 /** Hand-wired dependencies; small enough not to need a DI framework. */
 class AppGraph(app: Application) {
+    val appContext: android.content.Context = app
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val http: OkHttpClient = OkHttpClient.Builder()
@@ -59,6 +60,7 @@ class AppGraph(app: Application) {
     val microg = MicrogAccounts(app)
     val installedApps = InstalledApps(app)
     val packageEvents = PackageEvents(app)
+    val local = com.apkorbit.store.data.local.LocalStore(app)
     val notifier = Notifier(app)
     // Play metadata (titles, descriptions) in the app's language.
     val store = PlayStoreRepository(http, accounts, locale = { settings.language.locale })
@@ -73,6 +75,7 @@ class AppGraph(app: Application) {
         installed = installedApps,
         notifier = notifier,
         events = packageEvents,
+        local = local,
     )
 
     /**

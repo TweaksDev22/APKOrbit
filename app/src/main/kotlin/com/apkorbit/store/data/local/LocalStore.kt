@@ -1,0 +1,117 @@
+package com.apkorbit.store.data.local
+
+import android.content.Context
+import androidx.core.content.edit
+import com.apkorbit.store.data.play.AppSummary
+import com.apkorbit.store.data.play.AppUpdate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** One line of the download history. */
+@Serializable
+data class HistoryEntry(
+    val packageName: String,
+    val name: String,
+    val iconUrl: String = "",
+    val versionName: String = "",
+    val sizeBytes: Long = 0,
+    val timeMillis: Long,
+    val kind: Kind,
+    val success: Boolean,
+    val error: String = "",
+) {
+    enum class Kind { INSTALL, UPDATE, RESTORE }
+}
+
+/** An update as remembered for the widget and the "update all" shortcut. */
+@Serializable
+data class PendingUpdate(val packageName: String, val name: String, val versionCode: Long, val offerType: Int)
+
+/**
+ * Small things APKOrbit remembers on the device: ignored updates, the download history and the
+ * last list of available updates (read by the home-screen widget).
+ */
+class LocalStore(context: Context) {
+    private val prefs = context.getSharedPreferences("local", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
+
+    // ---- Ignored updates ----------------------------------------------------------------
+
+    private val _ignored = MutableStateFlow(loadIgnored())
+    /** Package -> ignored version code; [ALL_VERSIONS] means "never update this app". */
+    val ignored: StateFlow<Map<String, Long>> = _ignored.asStateFlow()
+
+    fun ignoreVersion(packageName: String, versionCode: Long) = setIgnored(_ignored.value + (packageName to versionCode))
+    fun ignoreApp(packageName: String) = setIgnored(_ignored.value + (packageName to ALL_VERSIONS))
+    fun unignore(packageName: String) = setIgnored(_ignored.value - packageName)
+
+    fun isIgnored(update: AppUpdate): Boolean {
+        val v = _ignored.value[update.app.packageName] ?: return false
+        return v == ALL_VERSIONS || v == update.newVersionCode
+    }
+
+    /** Splits updates into (to show, ignored). */
+    fun partition(updates: List<AppUpdate>): Pair<List<AppUpdate>, List<AppUpdate>> = updates.partition { !isIgnored(it) }
+
+    private fun setIgnored(map: Map<String, Long>) {
+        _ignored.value = map
+        prefs.edit { putString(KEY_IGNORED, map.entries.joinToString(";") { "${it.key}=${it.value}" }) }
+    }
+
+    private fun loadIgnored(): Map<String, Long> = prefs.getString(KEY_IGNORED, "").orEmpty().split(';')
+        .mapNotNull { e -> e.split('=').takeIf { it.size == 2 }?.let { it[0] to (it[1].toLongOrNull() ?: return@mapNotNull null) } }
+        .toMap()
+
+    // ---- History ------------------------------------------------------------------------
+
+    private val _history = MutableStateFlow(loadHistory())
+    val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
+
+    @Synchronized
+    fun record(entry: HistoryEntry) {
+        val next = (listOf(entry) + _history.value).take(MAX_HISTORY)
+        _history.value = next
+        prefs.edit { putString(KEY_HISTORY, json.encodeToString(ListSerializer(HistoryEntry.serializer()), next)) }
+    }
+
+    fun clearHistory() {
+        _history.value = emptyList()
+        prefs.edit { remove(KEY_HISTORY) }
+    }
+
+    private fun loadHistory(): List<HistoryEntry> = prefs.getString(KEY_HISTORY, null)
+        ?.let { runCatching { json.decodeFromString(ListSerializer(HistoryEntry.serializer()), it) }.getOrNull() }
+        .orEmpty()
+
+    // ---- Last known updates (widget) ------------------------------------------------------
+
+    fun saveUpdates(updates: List<AppUpdate>) = prefs.edit {
+        putString(
+            KEY_UPDATES,
+            json.encodeToString(
+                ListSerializer(PendingUpdate.serializer()),
+                updates.map { PendingUpdate(it.app.packageName, it.app.name, it.newVersionCode, it.offerType) },
+            ),
+        )
+    }
+
+    fun pendingUpdates(): List<PendingUpdate> = prefs.getString(KEY_UPDATES, null)
+        ?.let { runCatching { json.decodeFromString(ListSerializer(PendingUpdate.serializer()), it) }.getOrNull() }
+        .orEmpty()
+
+    companion object {
+        const val ALL_VERSIONS = -1L
+        private const val MAX_HISTORY = 300
+        private const val KEY_IGNORED = "ignored"
+        private const val KEY_HISTORY = "history"
+        private const val KEY_UPDATES = "updates"
+    }
+}
+
+/** For history lines where only a summary is at hand. */
+fun AppSummary.historyEntry(kind: HistoryEntry.Kind, success: Boolean, versionName: String = "", size: Long = 0, error: String = "") =
+    HistoryEntry(packageName, name, iconUrl, versionName, size, System.currentTimeMillis(), kind, success, error)

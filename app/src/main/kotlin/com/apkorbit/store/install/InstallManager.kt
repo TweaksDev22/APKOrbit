@@ -4,6 +4,7 @@ import com.apkorbit.store.data.device.InstalledApps
 import com.apkorbit.store.data.play.DownloadFile
 import com.apkorbit.store.data.play.PlayStoreRepository
 import com.apkorbit.store.data.play.StoreError
+import com.apkorbit.store.data.local.HistoryEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ class InstallManager(
     private val installed: InstalledApps,
     private val notifier: com.apkorbit.store.notify.Notifier,
     private val events: com.apkorbit.store.data.device.PackageEvents,
+    private val local: com.apkorbit.store.data.local.LocalStore,
 ) {
     private val _states = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val states: StateFlow<Map<String, InstallState>> = _states.asStateFlow()
@@ -30,8 +32,20 @@ class InstallManager(
     fun stateOf(packageName: String): InstallState = _states.value[packageName] ?: InstallState.Idle
 
     /** Starts (or joins) the job for [packageName]; returns it so callers can wait for it. */
-    fun install(packageName: String, versionCode: Long, offerType: Int, label: String = packageName): Job? {
+    fun install(
+        packageName: String,
+        versionCode: Long,
+        offerType: Int,
+        label: String = packageName,
+        iconUrl: String = "",
+        versionName: String = "",
+    ): Job? {
         jobs[packageName]?.takeIf { it.isActive }?.let { return it }
+        val kind = if (installed.versionCode(packageName) != null) HistoryEntry.Kind.UPDATE else HistoryEntry.Kind.INSTALL
+        var bytes = 0L
+        fun history(success: Boolean, error: String = "") = local.record(
+            HistoryEntry(packageName, label, iconUrl, versionName, bytes, System.currentTimeMillis(), kind, success, error),
+        )
         val job = scope.launch {
             set(packageName, InstallState.Resolving)
             notifier.progress(packageName, label, null, installing = false)
@@ -44,6 +58,7 @@ class InstallManager(
                 )
                 // OBB expansion files go to shared storage, which needs extra permissions; APKs only for now.
                 val apks = files.filter { it.kind == DownloadFile.Kind.BASE || it.kind == DownloadFile.Kind.SPLIT }
+                bytes = apks.sumOf { it.size }
                 var lastTime = System.nanoTime()
                 var lastBytes = 0L
                 var speed = 0.0
@@ -70,12 +85,14 @@ class InstallManager(
                         downloader.clear(packageName)
                         set(packageName, InstallState.Installed)
                         notifier.installed(packageName, label)
+                        history(success = true)
                         events.poke()
                     }
                     is AppInstaller.Result.Failure -> {
                         val reason = (result as? AppInstaller.Result.Failure)?.message ?: ""
                         set(packageName, InstallState.Failed(reason))
                         notifier.failed(packageName, label, reason)
+                        history(success = false, error = reason)
                     }
                 }
             } catch (e: StoreError.NotPurchased) {
@@ -91,6 +108,7 @@ class InstallManager(
             } catch (e: Exception) {
                 set(packageName, InstallState.Failed(e.message ?: e.toString()))
                 notifier.failed(packageName, label, e.message ?: e.toString())
+                history(success = false, error = e.message ?: e.toString())
             }
         }
         jobs[packageName] = job
@@ -105,11 +123,13 @@ class InstallManager(
             AppInstaller.Result.Success -> {
                 set(packageName, InstallState.Installed)
                 notifier.installed(packageName, label)
+                local.record(HistoryEntry(packageName, label, "", "", apks.sumOf { it.length() }, System.currentTimeMillis(), HistoryEntry.Kind.RESTORE, true))
                 events.poke()
             }
             is AppInstaller.Result.Failure -> {
                 set(packageName, InstallState.Failed(result.message))
                 notifier.failed(packageName, label, result.message)
+                local.record(HistoryEntry(packageName, label, "", "", 0, System.currentTimeMillis(), HistoryEntry.Kind.RESTORE, false, result.message))
             }
         }
     }

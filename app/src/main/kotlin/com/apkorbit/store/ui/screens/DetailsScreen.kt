@@ -94,6 +94,10 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
     var privacy by mutableStateOf<UiState<com.apkorbit.store.data.play.PrivacyReport>?>(null)
         private set
     var message by mutableStateOf<String?>(null)
+    var reviews by mutableStateOf<List<com.apkorbit.store.data.play.UserReview>>(emptyList())
+        private set
+    var related by mutableStateOf<List<com.apkorbit.store.data.play.AppSection>>(emptyList())
+        private set
 
     init {
         refresh()
@@ -134,6 +138,10 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         viewModelScope.launch {
             state = load { app.store.details(packageName) }
             beta = (state as? UiState.Ready)?.data?.beta
+            if (state is UiState.Ready) {
+                launch { reviews = runCatching { app.store.reviews(packageName, com.apkorbit.store.data.play.ReviewFilter.ALL).reviews.take(3) }.getOrDefault(emptyList()) }
+                launch { related = runCatching { app.store.related(packageName) }.getOrDefault(emptyList()) }
+            }
         }
     }
 
@@ -141,7 +149,8 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         installedVersion = app.installedApps.versionCode(packageName)
     }
 
-    fun install(details: AppDetails) = app.installs.install(packageName, details.versionCode, details.offerType, details.summary.name)
+    fun install(details: AppDetails) =
+        app.installs.install(packageName, details.versionCode, details.offerType, details.summary.name, details.summary.iconUrl, details.versionName)
 
     fun cancel() = app.installs.cancel(packageName)
 
@@ -161,7 +170,14 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
 }
 
 @Composable
-fun DetailsScreen(packageName: String, onBack: () -> Unit, onSignIn: () -> Unit) {
+fun DetailsScreen(
+    packageName: String,
+    onBack: () -> Unit,
+    onSignIn: () -> Unit,
+    onApp: (String) -> Unit = {},
+    onDeveloper: (id: String, name: String) -> Unit = { _, _ -> },
+    onReviews: (String) -> Unit = {},
+) {
     val g = graph
     val vm = viewModel(key = packageName) { DetailsViewModel(g, packageName) }
     val context = LocalContext.current
@@ -188,13 +204,20 @@ fun DetailsScreen(packageName: String, onBack: () -> Unit, onSignIn: () -> Unit)
         when (val s = vm.state) {
             UiState.Loading -> Loading()
             is UiState.Error -> ErrorMessage(s.error, vm::refresh)
-            is UiState.Ready -> Details(vm, s.data, onSignIn)
+            is UiState.Ready -> Details(vm, s.data, onSignIn, onApp, onDeveloper, onReviews)
         }
     }
 }
 
 @Composable
-private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit) {
+private fun Details(
+    vm: DetailsViewModel,
+    app: AppDetails,
+    onSignIn: () -> Unit,
+    onApp: (String) -> Unit,
+    onDeveloper: (String, String) -> Unit,
+    onReviews: (String) -> Unit,
+) {
     val context = LocalContext.current
     val states by vm.installStates.collectAsState()
     val install = states[vm.packageName] ?: InstallState.Idle
@@ -213,7 +236,10 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(app.summary.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(app.summary.developer, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Teal)
+                Text(
+                    app.summary.developer, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Teal,
+                    modifier = Modifier.clickable(enabled = app.developerId.isNotBlank()) { onDeveloper(app.developerId, app.summary.developer) },
+                )
             }
         }
 
@@ -299,6 +325,19 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
             Section(stringResource(R.string.details_permissions, app.permissions.size), app.permissions.joinToString("\n") { it.substringAfterLast('.') }, collapsible = true)
         }
         PrivacyCard(vm)
+
+        // Ratings and reviews
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.reviews_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = { onReviews(app.summary.packageName) }) {
+                Text(stringResource(R.string.reviews_see_all), color = OrbitColors.Teal)
+            }
+        }
+        RatingBars(app.summary.rating, app.ratingCount, app.stars)
+        vm.reviews.forEach { ReviewCard(it, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) }
+
+        // Similar apps
+        vm.related.forEach { section -> com.apkorbit.store.ui.components.SectionRow(section) { onApp(it.packageName) } }
     }
 }
 

@@ -25,16 +25,21 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         val settings = graph.settings
         if (graph.accounts.active.value == null) return Result.success()
         return try {
-            val updates = graph.store.checkUpdates(graph.installedApps.forUpdateCheck())
+            val all = graph.store.checkUpdates(graph.installedApps.forUpdateCheck())
+            val updates = graph.local.partition(all).first // ignored updates stay out
+            graph.local.saveUpdates(updates)
+            com.apkorbit.store.widget.UpdatesWidget.refresh(applicationContext)
+            val installNow = inputData.getBoolean(KEY_INSTALL_ALL, false)
             if (updates.isNotEmpty()) {
-                if (settings.autoUpdate) {
-                    updates.map { graph.installs.install(it.app.packageName, it.newVersionCode, it.offerType, it.app.name) }
-                        .filterNotNull().joinAll()
+                if (settings.autoUpdate || installNow) {
+                    updates.map {
+                        graph.installs.install(it.app.packageName, it.newVersionCode, it.offerType, it.app.name, it.app.iconUrl, it.newVersionName)
+                    }.filterNotNull().joinAll()
                 } else if (settings.updateAlerts) {
                     graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
                 }
             }
-            watchWishlist(graph)
+            if (!installNow) watchWishlist(graph)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
@@ -53,6 +58,8 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
 
     companion object {
         private const val NAME = "update-check"
+        /** Input flag: install every available update now (the widget's button). */
+        const val KEY_INSTALL_ALL = "install_all"
 
         /** Prices are display strings ("US$4.99", "4,99 €"); compare their numbers. */
         internal fun cheaper(now: String, before: String): Boolean {
