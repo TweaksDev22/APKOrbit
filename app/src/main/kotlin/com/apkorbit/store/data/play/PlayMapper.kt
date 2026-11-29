@@ -2,6 +2,8 @@ package com.apkorbit.store.data.play
 
 import com.aurora.gplayapi.model.App
 import com.aurora.gplayapi.model.AppFile
+import com.aurora.gplayapi.model.DataSafetyEntryType
+import com.aurora.gplayapi.model.DataSafetyReport
 import com.aurora.gplayapi.model.Restriction
 import com.aurora.gplayapi.model.StreamCluster
 
@@ -36,7 +38,23 @@ internal object PlayMapper {
         permissions = app.permissions,
         shareUrl = app.shareUrl,
         installable = app.restriction == Restriction.AVAILABLE,
+        beta = app.testingProgram?.takeIf { it.isAvailable }?.let { AppDetails.Beta(it.isSubscribed, it.email) },
     )
+
+    fun privacy(report: DataSafetyReport): PrivacyReport {
+        fun sections(type: DataSafetyEntryType) = report.entries.filter { it.type == type }.flatMap { entry ->
+            // An entry is a category ("Location") with the concrete data items under it.
+            val groups = entry.subEntries.ifEmpty { listOf(entry) }
+            groups.map { g -> PrivacySection(g.name, g.data.map { it.name }.ifEmpty { listOfNotNull(g.description.ifBlank { null }) }) }
+        }.filter { it.title.isNotBlank() }
+        return PrivacyReport(
+            collected = sections(DataSafetyEntryType.DATA_COLLECTED),
+            shared = sections(DataSafetyEntryType.DATA_SHARED),
+            security = report.entries.filter { it.type == DataSafetyEntryType.SECURITY_PRACTICES }
+                .flatMap { e -> e.subEntries.ifEmpty { listOf(e) } }.map { it.name }.filter { it.isNotBlank() },
+            privacyUrl = report.privacyUrl,
+        )
+    }
 
     fun section(cluster: StreamCluster): AppSection = AppSection(
         id = cluster.id,

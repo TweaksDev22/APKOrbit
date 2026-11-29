@@ -10,35 +10,72 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.apkorbit.store.OrbitApp
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.joinAll
 
-/** Every few hours, on any network: checks the device's apps and notifies when updates are ready. */
+/**
+ * The background round, every few hours:
+ * - auto-update: installs every available update (on Wi-Fi only if the user asked);
+ * - otherwise notifies that updates are available;
+ * - watches the wishlist and notifies when an app gets cheaper or free.
+ */
 class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val graph = (applicationContext as OrbitApp).graph
-        if (!graph.settings.updateAlerts || graph.accounts.active.value == null) return Result.success()
+        val settings = graph.settings
+        if (graph.accounts.active.value == null) return Result.success()
         return try {
             val updates = graph.store.checkUpdates(graph.installedApps.forUpdateCheck())
-            if (updates.isNotEmpty()) graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
+            if (updates.isNotEmpty()) {
+                if (settings.autoUpdate) {
+                    updates.map { graph.installs.install(it.app.packageName, it.newVersionCode, it.offerType, it.app.name) }
+                        .filterNotNull().joinAll()
+                } else if (settings.updateAlerts) {
+                    graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
+                }
+            }
+            watchWishlist(graph)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
         }
     }
 
+    private suspend fun watchWishlist(graph: com.apkorbit.store.AppGraph) {
+        val wishlist = runCatching { graph.store.wishlist() }.getOrNull() ?: return
+        wishlist.forEach { app ->
+            val now = if (app.isFree) "0" else app.price
+            val before = graph.settings.lastPrice(app.packageName)
+            if (before != null && before != now && cheaper(now, before)) graph.notifier.priceDrop(app.packageName, app.name, now, before)
+            graph.settings.setLastPrice(app.packageName, now)
+        }
+    }
+
     companion object {
         private const val NAME = "update-check"
 
-        fun schedule(context: Context, enabled: Boolean) {
+        /** Prices are display strings ("US$4.99", "4,99 €"); compare their numbers. */
+        internal fun cheaper(now: String, before: String): Boolean {
+            fun value(p: String) = Regex("[0-9]+(?:[.,][0-9]+)?").find(p)?.value?.replace(',', '.')?.toDoubleOrNull()
+            val a = if (now == "0") 0.0 else value(now) ?: return false
+            val b = if (before == "0") 0.0 else value(before) ?: return false
+            return a < b
+        }
+
+        /** (Re)schedules the round with the current settings; off when nothing needs it. */
+        fun schedule(context: Context) {
+            val graph = (context.applicationContext as OrbitApp).graph
+            val settings = graph.settings
             val work = WorkManager.getInstance(context)
-            if (!enabled) {
+            if (!settings.updateAlerts && !settings.autoUpdate) {
                 work.cancelUniqueWork(NAME)
                 return
             }
+            val network = if (settings.autoUpdate && settings.autoUpdateWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
             val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(6, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).setRequiresBatteryNotLow(true).build())
                 .build()
-            work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

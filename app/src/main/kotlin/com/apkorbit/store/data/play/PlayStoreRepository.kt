@@ -153,6 +153,30 @@ class PlayStoreRepository(
         play.library.wishlist().map(PlayMapper::summary)
     }
 
+    suspend fun addToWishlist(packageName: String) = call {
+        requireAccount("wishlist")
+        play.library.addToWishlist(packageName)
+        Unit
+    }
+
+    suspend fun removeFromWishlist(packageName: String) = call {
+        requireAccount("wishlist")
+        play.library.removeFromWishlist(packageName)
+        Unit
+    }
+
+    /** Join ([join] = true) or leave an app's beta program. Returns whether the account is now subscribed. */
+    suspend fun setBeta(packageName: String, join: Boolean): Boolean = call {
+        requireAccount("testing program")
+        val status = play.apps.testingProgram(packageName, join)
+        if (join) status.subscribed else !status.unsubscribed
+    }
+
+    /** Google Play's Data safety report. Uses the web lane, so it works without an account. */
+    suspend fun privacy(packageName: String): PrivacyReport = call {
+        PlayMapper.privacy(web.dataSafety.fetch(packageName))
+    }
+
     suspend fun profile(): Profile? = call {
         if (!isSignedIn) return@call null
         play.profile.me()?.let { Profile(it.name, it.email, it.artwork.url) }

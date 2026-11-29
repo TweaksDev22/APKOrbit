@@ -29,9 +29,10 @@ class InstallManager(
 
     fun stateOf(packageName: String): InstallState = _states.value[packageName] ?: InstallState.Idle
 
-    fun install(packageName: String, versionCode: Long, offerType: Int, label: String = packageName) {
-        if (jobs[packageName]?.isActive == true) return
-        jobs[packageName] = scope.launch {
+    /** Starts (or joins) the job for [packageName]; returns it so callers can wait for it. */
+    fun install(packageName: String, versionCode: Long, offerType: Int, label: String = packageName): Job? {
+        jobs[packageName]?.takeIf { it.isActive }?.let { return it }
+        val job = scope.launch {
             set(packageName, InstallState.Resolving)
             notifier.progress(packageName, label, null, installing = false)
             try {
@@ -90,6 +91,25 @@ class InstallManager(
             } catch (e: Exception) {
                 set(packageName, InstallState.Failed(e.message ?: e.toString()))
                 notifier.failed(packageName, label, e.message ?: e.toString())
+            }
+        }
+        jobs[packageName] = job
+        return job
+    }
+
+    /** Installs APKs from a file the user picked (restore from backup). */
+    fun installLocal(packageName: String, apks: List<java.io.File>, label: String): Job = scope.launch {
+        set(packageName, InstallState.Installing)
+        notifier.progress(packageName, label, null, installing = true)
+        when (val result = installer.install(packageName, apks)) {
+            AppInstaller.Result.Success -> {
+                set(packageName, InstallState.Installed)
+                notifier.installed(packageName, label)
+                events.poke()
+            }
+            is AppInstaller.Result.Failure -> {
+                set(packageName, InstallState.Failed(result.message))
+                notifier.failed(packageName, label, result.message)
             }
         }
     }

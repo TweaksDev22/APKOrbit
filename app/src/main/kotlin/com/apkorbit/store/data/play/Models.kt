@@ -34,7 +34,21 @@ data class AppDetails(
     val shareUrl: String,
     /** False when Play restricts the app for this device or country: delivery would refuse it. */
     val installable: Boolean,
+    /** The app's beta (testing) program, when it has one open to this account. */
+    val beta: Beta? = null,
+) {
+    data class Beta(val subscribed: Boolean, val email: String)
+}
+
+/** Google Play's "Data safety" section for an app. */
+data class PrivacyReport(
+    val collected: List<PrivacySection>,
+    val shared: List<PrivacySection>,
+    val security: List<String>,
+    val privacyUrl: String,
 )
+
+data class PrivacySection(val title: String, val items: List<String>)
 
 data class AppSection(
     val id: String,

@@ -99,6 +99,31 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
         }
     }
 
+    val wishlist = app.wishlist.apps
+    var wishlistState by mutableStateOf<UiState<Unit>>(UiState.Loading)
+        private set
+    var restoreMessage by mutableStateOf<String?>(null)
+
+    fun refreshWishlist() {
+        viewModelScope.launch { wishlistState = load { app.wishlist.refresh(); Unit } }
+    }
+
+    /** Installs an .apk / .apks / .xapk the user picked. */
+    fun restore(uri: android.net.Uri, context: android.content.Context) = viewModelScope.launch {
+        runCatching { app.backup.prepareRestore(uri) }
+            .onSuccess { r ->
+                val label = runCatching {
+                    @Suppress("DEPRECATION")
+                    val info = context.packageManager.getPackageArchiveInfo(r.apks.first().absolutePath, 0)!!
+                    info.applicationInfo!!.apply { sourceDir = r.apks.first().absolutePath; publicSourceDir = sourceDir }
+                        .loadLabel(context.packageManager).toString()
+                }.getOrDefault(r.packageName)
+                restoreMessage = context.getString(R.string.notif_installing, label)
+                app.installs.installLocal(r.packageName, r.apks, label)
+            }
+            .onFailure { restoreMessage = context.getString(R.string.error_generic, it.message ?: "") }
+    }
+
     fun refreshLibrary() {
         library = UiState.Loading
         viewModelScope.launch { library = load { app.store.library() } }
@@ -118,7 +143,7 @@ fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: 
     val active by g.accounts.active.collectAsState()
     val changes by vm.packageChanges.collectAsState()
 
-    LaunchedEffect(active?.email) { vm.refreshLibrary() }
+    LaunchedEffect(active?.email) { vm.refreshLibrary(); vm.refreshWishlist() }
     LaunchedEffect(changes) { vm.refresh(force = true) }        // an app was installed/updated/removed
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { } } // back from elsewhere
 
@@ -130,6 +155,7 @@ fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: 
             stringResource(R.string.tab_installed),
             stringResource(R.string.tab_device),
             stringResource(R.string.tab_library),
+            stringResource(R.string.tab_wishlist),
         )
         PrimaryScrollableTabRow(
             selectedTabIndex = tab,
@@ -145,14 +171,33 @@ fun MyAppsScreen(onApp: (String) -> Unit, onSignIn: () -> Unit, contentPadding: 
         val bottom = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)
         PullToRefreshBox(
             isRefreshing = vm.refreshing,
-            onRefresh = { if (tab == 3) vm.refreshLibrary() else vm.refresh(force = true) },
+            onRefresh = {
+                when (tab) {
+                    3 -> vm.refreshLibrary()
+                    4 -> vm.refreshWishlist()
+                    else -> vm.refresh(force = true)
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         ) {
             when (tab) {
                 0 -> UpdatesTab(vm, onApp, bottom)
                 1 -> InstalledTab(vm.store, R.string.installed_none, onApp, bottom) { vm.refresh(force = true) }
-                2 -> InstalledTab(vm.device, R.string.device_none, onApp, bottom) { vm.refresh(force = true) }
-                else -> LibraryTab(vm, onApp, onSignIn, bottom)
+                2 -> Column {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    ) { uri -> if (uri != null) vm.restore(uri, context) }
+                    GhostButton(
+                        stringResource(R.string.restore_from_file),
+                        { picker.launch(arrayOf("application/vnd.android.package-archive", "application/zip", "application/octet-stream")) },
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    vm.restoreMessage?.let { Text(it, color = OrbitColors.Teal, modifier = Modifier.padding(horizontal = 20.dp)) }
+                    InstalledTab(vm.device, R.string.device_none, onApp, bottom) { vm.refresh(force = true) }
+                }
+                3 -> LibraryTab(vm, onApp, onSignIn, bottom)
+                else -> WishlistTab(vm, onApp, bottom)
             }
         }
     }
@@ -243,5 +288,30 @@ private fun LibraryTab(vm: MyAppsViewModel, onApp: (String) -> Unit, onSignIn: (
                 items(s.data, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
             }
         }
+    }
+}
+
+@Composable
+private fun WishlistTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: PaddingValues) {
+    val apps by vm.wishlist.collectAsState()
+    when (val s = vm.wishlistState) {
+        UiState.Loading -> if (apps.isEmpty()) Loading() else WishlistList(apps, onApp, padding)
+        is UiState.Error -> Scrollable { ErrorMessage(s.error, vm::refreshWishlist, Modifier.fillMaxWidth().padding(top = 80.dp)) }
+        is UiState.Ready -> if (apps.isEmpty()) {
+            Scrollable { Message(stringResource(R.string.wishlist_none), Modifier.fillMaxWidth().padding(top = 80.dp)) }
+        } else {
+            WishlistList(apps, onApp, padding)
+        }
+    }
+}
+
+@Composable
+private fun WishlistList(apps: List<AppSummary>, onApp: (String) -> Unit, padding: PaddingValues) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item {
+            Text(stringResource(R.string.wishlist_hint), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+        }
+        items(apps, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
     }
 }

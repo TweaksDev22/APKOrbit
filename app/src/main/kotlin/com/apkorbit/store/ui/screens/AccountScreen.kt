@@ -45,6 +45,8 @@ import com.apkorbit.store.ui.theme.ThemeState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.runtime.mutableStateOf
@@ -115,27 +117,22 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
         }
         Spacer(Modifier.height(12.dp))
         var alerts by remember { mutableStateOf(g.settings.updateAlerts) }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)
-                .clickable { alerts = !alerts; g.settings.updateAlerts = alerts; com.apkorbit.store.notify.UpdateCheckWorker.schedule(activity ?: return@clickable, alerts) }
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.NotificationsActive, null, tint = OrbitColors.Teal)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.settings_update_alerts), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+        var auto by remember { mutableStateOf(g.settings.autoUpdate) }
+        var wifiOnly by remember { mutableStateOf(g.settings.autoUpdateWifiOnly) }
+        val reschedule = { activity?.let { com.apkorbit.store.notify.UpdateCheckWorker.schedule(it) } }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)) {
+            ToggleRow(Icons.Rounded.Autorenew, stringResource(R.string.settings_auto_update), stringResource(R.string.settings_auto_update_body), auto) {
+                auto = it; g.settings.autoUpdate = it; reschedule()
             }
-            androidx.compose.material3.Switch(
-                checked = alerts,
-                onCheckedChange = { alerts = it; g.settings.updateAlerts = it; activity?.let { a -> com.apkorbit.store.notify.UpdateCheckWorker.schedule(a, it) } },
-                colors = androidx.compose.material3.SwitchDefaults.colors(
-                    checkedThumbColor = OrbitColors.OnAccent, checkedTrackColor = OrbitColors.Blue,
-                    uncheckedThumbColor = OrbitColors.TextDim, uncheckedTrackColor = androidx.compose.ui.graphics.Color.Transparent,
-                    uncheckedBorderColor = OrbitColors.Stroke,
-                ),
-            )
+            androidx.compose.animation.AnimatedVisibility(auto) {
+                ToggleRow(Icons.Rounded.Wifi, stringResource(R.string.settings_wifi_only), null, wifiOnly, indent = true) {
+                    wifiOnly = it; g.settings.autoUpdateWifiOnly = it; reschedule()
+                }
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(OrbitColors.Stroke))
+            ToggleRow(Icons.Rounded.NotificationsActive, stringResource(R.string.settings_notifications), stringResource(R.string.settings_update_alerts), alerts) {
+                alerts = it; g.settings.updateAlerts = it; reschedule()
+            }
         }
 
         when (sheet) {
@@ -143,6 +140,13 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
                 ThemePicker(selected = ThemeState.choice) { choice ->
                     ThemeState.choice = choice
                     g.settings.theme = choice
+                    if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.apply(activity, choice)
+                }
+                var themedIcon by remember { mutableStateOf(g.settings.themedIcon) }
+                ToggleRow(Icons.Rounded.Palette, stringResource(R.string.settings_themed_icon), stringResource(R.string.settings_themed_icon_body), themedIcon) {
+                    themedIcon = it
+                    g.settings.themedIcon = it
+                    activity?.let { a -> com.apkorbit.store.system.IconSwitcher.apply(a, if (it) ThemeState.choice else ThemeChoice.ORBIT) }
                 }
             }
             Sheet.LANGUAGE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.account_language)) {
@@ -171,6 +175,38 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues) {
 }
 
 private enum class Sheet { THEME, LANGUAGE }
+
+@Composable
+private fun ToggleRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    body: String?,
+    checked: Boolean,
+    indent: Boolean = false,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }
+            .padding(start = if (indent) 34.dp else 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (checked) OrbitColors.Teal else OrbitColors.TextDim)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+        }
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = OrbitColors.OnAccent, checkedTrackColor = OrbitColors.Blue,
+                uncheckedThumbColor = OrbitColors.TextDim, uncheckedTrackColor = androidx.compose.ui.graphics.Color.Transparent,
+                uncheckedBorderColor = OrbitColors.Stroke,
+            ),
+        )
+    }
+}
 
 private fun themeName(choice: ThemeChoice) = when (choice) {
     ThemeChoice.ORBIT -> R.string.theme_orbit

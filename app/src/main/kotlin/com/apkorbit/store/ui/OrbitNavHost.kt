@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,8 +153,14 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             }
         }
 
+        // Opening animation, once per launch (not on rotation or language change).
+        var splash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+        AnimatedVisibility(splash, exit = fadeOut(androidx.compose.animation.core.tween(400))) {
+            com.apkorbit.store.ui.components.OrbitSplash { splash = false }
+        }
+
         AnimatedVisibility(
-            visible = tabs.any { it.route == route },
+            visible = !splash && tabs.any { it.route == route },
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),

@@ -36,7 +36,7 @@ class LaunchTest {
     fun withoutMicrogAsksToInstallIt() {
         launch { activity ->
             screenshot(activity, "sign-in-no-microg.png")
-            compose.onNodeWithText("APKOrbit").assertExists()
+            compose.onNodeWithText("APKOrbit").assertExists() // exactly one: the splash is gone
             compose.onNodeWithText("microG غير مثبّت").assertExists()
             compose.onNodeWithText("تنزيل microG").assertExists()
             screenshot(activity, "sign-in-no-microg.png")
@@ -68,6 +68,7 @@ class LaunchTest {
 
     private fun launch(block: (Activity) -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.mainClock.advanceTimeBy(2500) // past the opening animation
             compose.waitForIdle()
             scenario.onActivity { block(it) }
         }

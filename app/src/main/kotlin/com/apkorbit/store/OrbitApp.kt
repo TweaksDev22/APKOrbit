@@ -40,7 +40,7 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider {
         super.onCreate()
         graph = AppGraph(this)
         ThemeState.choice = graph.settings.theme
-        UpdateCheckWorker.schedule(this, graph.settings.updateAlerts)
+        UpdateCheckWorker.schedule(this)
         graph.refreshActiveAccount()
     }
 }
@@ -63,6 +63,8 @@ class AppGraph(app: Application) {
     // Play metadata (titles, descriptions) in the app's language.
     val store = PlayStoreRepository(http, accounts, locale = { settings.language.locale })
     val purchases = PurchaseBridge(app)
+    val wishlist = com.apkorbit.store.data.play.WishlistStore(store)
+    val backup = com.apkorbit.store.system.ApkBackup(app)
     val installs = InstallManager(
         scope = scope,
         store = store,

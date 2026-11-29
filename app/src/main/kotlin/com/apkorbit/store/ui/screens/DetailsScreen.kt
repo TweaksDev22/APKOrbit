@@ -25,6 +25,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +64,7 @@ import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.GhostButton
 import com.apkorbit.store.ui.components.GlowButton
 import com.apkorbit.store.ui.components.Loading
+import com.apkorbit.store.ui.components.errorText
 import com.apkorbit.store.ui.components.OrbitProgressBar
 import com.apkorbit.store.ui.components.formatDuration
 import com.apkorbit.store.ui.components.formatBytes
@@ -80,12 +85,56 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         private set
 
     val installStates = app.installs.states
+    val wishlist = app.wishlist.ids
 
-    init { refresh() }
+    var beta by mutableStateOf<AppDetails.Beta?>(null)
+        private set
+    var betaBusy by mutableStateOf(false)
+        private set
+    var privacy by mutableStateOf<UiState<com.apkorbit.store.data.play.PrivacyReport>?>(null)
+        private set
+    var message by mutableStateOf<String?>(null)
+
+    init {
+        refresh()
+        viewModelScope.launch { if (app.wishlist.ids.value.isEmpty()) runCatching { app.wishlist.refresh() } }
+    }
+
+    fun toggleWishlist(details: AppDetails) = viewModelScope.launch {
+        runCatching { app.wishlist.toggle(details.summary) }.onFailure { message = it.message }
+    }
+
+    fun setBeta(join: Boolean) {
+        betaBusy = true
+        viewModelScope.launch {
+            runCatching { app.store.setBeta(packageName, join) }
+                .onSuccess { subscribed -> beta = beta?.copy(subscribed = subscribed) }
+                .onFailure { message = it.message }
+            betaBusy = false
+        }
+    }
+
+    fun loadPrivacy() {
+        if (privacy is UiState.Ready || privacy == UiState.Loading) return
+        privacy = UiState.Loading
+        viewModelScope.launch { privacy = load { app.store.privacy(packageName) } }
+    }
+
+    fun backup(context: Context) = viewModelScope.launch {
+        message = runCatching { context.getString(R.string.backup_saved, app.backup.backup(packageName)) }
+            .getOrElse { context.getString(R.string.error_generic, it.message ?: "") }
+    }
+
+    fun shareApk(context: Context) = viewModelScope.launch {
+        runCatching { context.startActivity(app.backup.shareIntent(packageName)) }.onFailure { message = it.message }
+    }
 
     fun refresh() {
         state = UiState.Loading
-        viewModelScope.launch { state = load { app.store.details(packageName) } }
+        viewModelScope.launch {
+            state = load { app.store.details(packageName) }
+            beta = (state as? UiState.Ready)?.data?.beta
+        }
     }
 
     fun recheckInstalled() {
@@ -122,6 +171,16 @@ fun DetailsScreen(packageName: String, onBack: () -> Unit, onSignIn: () -> Unit)
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) }
             Spacer(Modifier.weight(1f))
             val ready = vm.state as? UiState.Ready
+            val wished by vm.wishlist.collectAsState()
+            if (ready != null) {
+                val inList = vm.packageName in wished
+                IconButton(onClick = { vm.toggleWishlist(ready.data) }) {
+                    Icon(
+                        if (inList) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null,
+                        tint = if (inList) OrbitColors.Danger else OrbitColors.Text,
+                    )
+                }
+            }
             if (ready != null && ready.data.shareUrl.isNotBlank()) {
                 IconButton(onClick = { share(context, ready.data) }) { Icon(Icons.Rounded.Share, null) }
             }
@@ -176,6 +235,42 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
         vm.purchaseNote?.let {
             Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim, modifier = Modifier.padding(20.dp, 10.dp))
         }
+        vm.message?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Teal, modifier = Modifier.padding(20.dp, 10.dp))
+        }
+
+        // Backup and share, for apps on the device
+        if (vm.installedVersion != null) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostButton(stringResource(R.string.backup_save), { vm.backup(context) }, Modifier.weight(1f))
+                GhostButton(stringResource(R.string.backup_share), { vm.shareApk(context) }, Modifier.weight(1f))
+            }
+        }
+
+        // Beta program
+        vm.beta?.let { beta ->
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Science, null, tint = OrbitColors.Teal)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.beta_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (beta.subscribed) Chip(stringResource(R.string.beta_joined), color = OrbitColors.Teal)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(if (beta.subscribed) R.string.beta_body_joined else R.string.beta_body),
+                    style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
+                )
+                Spacer(Modifier.height(10.dp))
+                if (vm.betaBusy) {
+                    com.apkorbit.store.ui.components.OrbitProgressBar(null, stringResource(R.string.details_resolving), null, null)
+                } else if (beta.subscribed) {
+                    GhostButton(stringResource(R.string.beta_leave), { vm.setBeta(false) }, Modifier.fillMaxWidth())
+                } else {
+                    GlowButton(stringResource(R.string.beta_join), { vm.setBeta(true) }, Modifier.fillMaxWidth())
+                }
+            }
+        }
 
         // Screenshots
         if (app.screenshots.isNotEmpty()) {
@@ -203,6 +298,57 @@ private fun Details(vm: DetailsViewModel, app: AppDetails, onSignIn: () -> Unit)
         if (app.permissions.isNotEmpty()) {
             Section(stringResource(R.string.details_permissions, app.permissions.size), app.permissions.joinToString("\n") { it.substringAfterLast('.') }, collapsible = true)
         }
+        PrivacyCard(vm)
+    }
+}
+
+/** Google Play's Data safety, loaded when the user opens it. */
+@Composable
+private fun PrivacyCard(vm: DetailsViewModel) {
+    Column(Modifier.fillMaxWidth().padding(16.dp).glass(MaterialTheme.shapes.large).animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { vm.loadPrivacy() }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Shield, null, tint = OrbitColors.Teal)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.privacy_subtitle), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            }
+        }
+        when (val p = vm.privacy) {
+            null -> Unit
+            UiState.Loading -> Loading(Modifier.fillMaxWidth().height(80.dp))
+            is UiState.Error -> Text(errorText(p.error), color = OrbitColors.TextDim, modifier = Modifier.padding(16.dp))
+            is UiState.Ready -> Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                val r = p.data
+                PrivacyGroup(stringResource(R.string.privacy_shared), r.shared, OrbitColors.Danger)
+                PrivacyGroup(stringResource(R.string.privacy_collected), r.collected, OrbitColors.Star)
+                if (r.security.isNotEmpty()) {
+                    Text(stringResource(R.string.privacy_security), style = MaterialTheme.typography.labelLarge, color = OrbitColors.Teal, modifier = Modifier.padding(top = 10.dp))
+                    r.security.forEach { Text("✓ $it", style = MaterialTheme.typography.bodyMedium) }
+                }
+                if (r.shared.isEmpty() && r.collected.isEmpty()) {
+                    Text(stringResource(R.string.privacy_none), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PrivacyGroup(title: String, sections: List<com.apkorbit.store.data.play.PrivacySection>, accent: androidx.compose.ui.graphics.Color) {
+    if (sections.isEmpty()) return
+    Text(title, style = MaterialTheme.typography.labelLarge, color = accent, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+    sections.forEach { section ->
+        Text(section.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(vertical = 4.dp),
+        ) { section.items.forEach { Chip(it) } }
     }
 }
 

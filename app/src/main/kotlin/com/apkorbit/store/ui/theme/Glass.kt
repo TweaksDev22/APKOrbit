@@ -66,9 +66,12 @@ fun OrbitBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
     }
 }
 
-/** APKOrbit's mark: a glass planet inside a tilted orbit, with a glowing satellite. */
+/**
+ * APKOrbit's mark: a glass planet inside a tilted orbit, with a glowing satellite.
+ * [satelliteAngle] (degrees along the orbit) animates the satellite; null keeps it at rest.
+ */
 @Composable
-fun OrbitMark(modifier: Modifier = Modifier) {
+fun OrbitMark(modifier: Modifier = Modifier, satelliteAngle: Float? = null) {
     Canvas(modifier) {
         val c = center
         val r = size.minDimension * 0.30f
@@ -87,7 +90,12 @@ fun OrbitMark(modifier: Modifier = Modifier) {
         // Front half of the orbit, and the satellite
         rotate(-20f, c) {
             drawArc(ringBrush, 0f, 180f, false, ringTopLeft, ring, style = ringStroke)
-            val sat = Offset(c.x + ring.width / 2 * 0.86f, c.y - ring.height / 2 * 0.52f)
+            val sat = if (satelliteAngle == null) {
+                Offset(c.x + ring.width / 2 * 0.86f, c.y - ring.height / 2 * 0.52f)
+            } else {
+                val a = Math.toRadians(satelliteAngle.toDouble())
+                Offset(c.x + (ring.width / 2 * kotlin.math.cos(a)).toFloat(), c.y + (ring.height / 2 * kotlin.math.sin(a)).toFloat())
+            }
             drawCircle(Brush.radialGradient(listOf(Color.White, OrbitColors.Teal.copy(alpha = 0f)), sat, r * 0.45f), r * 0.45f, sat)
             drawCircle(Color.White, r * 0.13f, sat)
         }

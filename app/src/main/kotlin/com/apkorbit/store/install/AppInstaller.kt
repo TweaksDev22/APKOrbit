@@ -89,7 +89,17 @@ class InstallResultReceiver : BroadcastReceiver() {
                 } else {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
+                confirm ?: return
+                // From the background Android blocks activity starts: ask through a notification.
+                val info = android.app.ActivityManager.RunningAppProcessInfo()
+                android.app.ActivityManager.getMyMemoryState(info)
+                val foreground = info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                val pkg = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME).orEmpty()
+                if (foreground) {
+                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    (context.applicationContext as com.apkorbit.store.OrbitApp).graph.notifier.confirmInstall(pkg, confirm)
+                }
             }
             PackageInstaller.STATUS_SUCCESS ->
                 AppInstaller.pending.remove(sessionId)?.complete(AppInstaller.Result.Success)

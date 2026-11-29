@@ -34,6 +34,25 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_UPDATE_ALERTS, true)
         set(value) = prefs.edit { putBoolean(KEY_UPDATE_ALERTS, value) }
 
+    /** Change the home-screen icon's colors along with the theme. */
+    var themedIcon: Boolean
+        get() = prefs.getBoolean(KEY_THEMED_ICON, true)
+        set(value) = prefs.edit { putBoolean(KEY_THEMED_ICON, value) }
+
+    /** Install updates by themselves in the background. */
+    var autoUpdate: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_UPDATE, false)
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_UPDATE, value) }
+
+    /** Only auto-update on Wi-Fi (unmetered networks). */
+    var autoUpdateWifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_UPDATE_WIFI, true)
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_UPDATE_WIFI, value) }
+
+    /** Last seen price per wishlisted package, to notice drops. */
+    fun lastPrice(packageName: String): String? = prefs.getString("price.$packageName", null)
+    fun setLastPrice(packageName: String, price: String) = prefs.edit { putString("price.$packageName", price) }
+
     /** True once we asked for the notification permission, so we ask only once. */
     var askedNotifications: Boolean
         get() = prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)
@@ -48,6 +67,9 @@ class AppSettings(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_UPDATE_ALERTS = "update_alerts"
+        private const val KEY_AUTO_UPDATE = "auto_update"
+        private const val KEY_THEMED_ICON = "themed_icon"
+        private const val KEY_AUTO_UPDATE_WIFI = "auto_update_wifi"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
 
         /** Wraps [base] so resources, text direction and formatting follow the chosen language. */

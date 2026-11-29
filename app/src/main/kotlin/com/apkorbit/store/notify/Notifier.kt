@@ -63,6 +63,36 @@ class Notifier(appContext: Context) {
 
     fun cancel(packageName: String) = manager.cancel(packageName.hashCode())
 
+    /** Android needs the user to confirm an install while APKOrbit is in the background. */
+    fun confirmInstall(packageName: String, confirm: Intent) = post(packageName.hashCode()) {
+        val label = runCatching {
+            context.packageManager.getApplicationInfo(packageName, 0).loadLabel(context.packageManager).toString()
+        }.getOrDefault(packageName)
+        NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(context.getString(R.string.notif_confirm, label))
+            .setContentText(context.getString(R.string.notif_confirm_body))
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context, packageName.hashCode(), confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+    }
+
+    fun priceDrop(packageName: String, label: String, now: String, before: String) = post(("price" + packageName).hashCode()) {
+        NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(android.R.drawable.star_on)
+            .setContentTitle(
+                if (now == "0") context.getString(R.string.notif_now_free, label)
+                else context.getString(R.string.notif_price_drop, label, now),
+            )
+            .setContentText(context.getString(R.string.notif_price_before, before))
+            .setAutoCancel(true)
+            .setContentIntent(open(packageName))
+    }
+
     fun updatesAvailable(count: Int, names: List<String>) = post(ID_UPDATES) {
         NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(android.R.drawable.stat_sys_download)

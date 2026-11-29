@@ -1,0 +1,67 @@
+package com.apkorbit.store.ui
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.test.core.app.ApplicationProvider
+import com.apkorbit.store.notify.UpdateCheckWorker
+import com.apkorbit.store.system.IconSwitcher
+import com.apkorbit.store.ui.theme.ThemeChoice
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "xxhdpi")
+class IconAndPriceTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test
+    fun exactlyOneLauncherIconMatchesTheTheme() {
+        ThemeChoice.entries.forEach { theme ->
+            IconSwitcher.apply(context, theme)
+            assertEquals(theme, IconSwitcher.current(context))
+            val enabled = ThemeChoice.entries.filter {
+                context.packageManager.getComponentEnabledSetting(IconSwitcher.alias(context, it)) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            assertEquals(listOf(theme), enabled)
+        }
+    }
+
+    @Test
+    fun priceDropsAreDetectedFromDisplayStrings() {
+        assertTrue(UpdateCheckWorker.cheaper("US$2.99", "US$4.99"))
+        assertTrue(UpdateCheckWorker.cheaper("0", "4,99 €"))
+        assertFalse(UpdateCheckWorker.cheaper("US$4.99", "US$2.99"))
+        assertFalse(UpdateCheckWorker.cheaper("US$4.99", "US$4.99"))
+    }
+
+    @Test
+    fun rendersEveryThemedIcon() {
+        val names = listOf("orbit", "dark", "aurora", "ocean", "sunset", "daylight")
+        val size = 288
+        val sheet = Bitmap.createBitmap(size * 3 + 40, size * 2 + 30, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        canvas.drawColor(0xFF20232B.toInt())
+        names.forEachIndexed { i, name ->
+            val id = context.resources.getIdentifier("ic_launcher_$name", "mipmap", context.packageName)
+            val icon = context.getDrawable(id)!!
+            val x = 10 + (i % 3) * (size + 10)
+            val y = 10 + (i / 3) * (size + 10)
+            icon.setBounds(x, y, x + size, y + size)
+            icon.draw(canvas)
+        }
+        File("build/screenshots").apply { mkdirs() }.resolve("icons.png").outputStream().use {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}
