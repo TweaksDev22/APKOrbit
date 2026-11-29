@@ -110,6 +110,8 @@ class AppInstaller(private val context: Context) {
 
     private fun isInstalled(packageName: String) = runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
 
+    // setInstallerPackageName exists (hidden) since Android 11 and is public from 14; callers fall back without it.
+    @android.annotation.SuppressLint("NewApi")
     private fun params(packageName: String, linkToPlayStore: Boolean) =
         PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(packageName)

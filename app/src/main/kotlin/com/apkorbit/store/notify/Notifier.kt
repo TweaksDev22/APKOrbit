@@ -215,6 +215,14 @@ class Notifier(appContext: Context) {
             .setContentIntent(open(packageName))
     }
 
+    fun newFromDeveloper(packageName: String, label: String, developer: String) = post(("dev" + packageName).hashCode()) {
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setContentTitle(context.getString(R.string.follow_new_app, developer))
+            .setContentText(context.getString(R.string.follow_new_app_body, label))
+            .setAutoCancel(true)
+            .setContentIntent(open(packageName))
+    }
+
     fun priceDrop(packageName: String, label: String, now: String, before: String) = post(("price" + packageName).hashCode()) {
         themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
             .setSmallIcon(R.drawable.ic_notif_orbit)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +75,16 @@ class DiscoverViewModel(private val app: AppGraph) : ViewModel() {
     /** "Because you installed X": apps similar to a few of yours. */
     var forYou by mutableStateOf<List<Pair<String, AppSection>>>(emptyList())
         private set
+    /** "New this week", per content type. */
+    var fresh by mutableStateOf<Map<ContentType, com.apkorbit.store.data.play.FreshApps>>(emptyMap())
+        private set
+
+    private fun loadFresh(t: ContentType, force: Boolean = false) {
+        if (!force && t in fresh) return
+        viewModelScope.launch {
+            runCatching { app.store.fresh(t) }.getOrNull()?.let { fresh = fresh + (t to it) }
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -101,6 +114,7 @@ class DiscoverViewModel(private val app: AppGraph) : ViewModel() {
         if (force) cache.remove(key)
         when (m) {
             DiscoverMode.FOR_YOU -> {
+                loadFresh(t, force)
                 (cache[key] as? List<AppSection>)?.let { sections = UiState.Ready(it); return }
                 sections = UiState.Loading
                 viewModelScope.launch {
@@ -138,7 +152,12 @@ class DiscoverViewModel(private val app: AppGraph) : ViewModel() {
 }
 
 @Composable
-fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues, onCategory: (String, String) -> Unit = { _, _ -> }) {
+fun DiscoverScreen(
+    onApp: (String) -> Unit,
+    contentPadding: PaddingValues,
+    onCategory: (String, String) -> Unit = { _, _ -> },
+    onDeveloper: (String, String) -> Unit = { _, _ -> },
+) {
     val g = graph
     val vm = viewModel { DiscoverViewModel(g) }
     val modes = listOf(
@@ -149,6 +168,7 @@ fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues, onCat
         DiscoverMode.TOP_GROSSING to R.string.discover_top_grossing,
         DiscoverMode.CATEGORIES to R.string.discover_categories,
     )
+    val following by g.local.following.collectAsState()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         item {
             Text(
@@ -170,6 +190,13 @@ fun DiscoverScreen(onApp: (String) -> Unit, contentPadding: PaddingValues, onCat
                 UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
                 is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
                 is UiState.Ready -> {
+                    vm.fresh[vm.type]?.takeIf { it.apps.isNotEmpty() }?.let { f ->
+                        item(key = "fresh") {
+                            val title = stringResource(if (f.days <= 7) R.string.discover_new_week else R.string.discover_new_month)
+                            SectionRow(AppSection("fresh", title, f.apps)) { onApp(it.packageName) }
+                        }
+                    }
+                    if (following.isNotEmpty()) item(key = "following") { FollowingRow(following, onDeveloper) }
                     if (vm.type == ContentType.APPLICATION) {
                         items(vm.forYou, key = { "because-" + it.first }) { (name, section) ->
                             SectionRow(section.copy(title = stringResource(R.string.discover_because, name))) { onApp(it.packageName) }
@@ -233,5 +260,30 @@ private fun CategoryTile(c: CategoryInfo, modifier: Modifier, onClick: () -> Uni
             Spacer(Modifier.width(10.dp))
         }
         Text(c.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+/** Developers the user follows, as a row of chips that open their pages. */
+@Composable
+private fun FollowingRow(list: List<com.apkorbit.store.data.local.FollowedDeveloper>, onDeveloper: (String, String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(stringResource(R.string.follow_section), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list, key = { it.id }) { dev ->
+                Row(
+                    Modifier.glass(androidx.compose.foundation.shape.CircleShape)
+                        .clickable { onDeveloper(dev.id, dev.name) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (dev.imageUrl.isNotBlank()) {
+                        com.apkorbit.store.ui.components.AppIcon(dev.imageUrl, 24.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(dev.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+        }
     }
 }

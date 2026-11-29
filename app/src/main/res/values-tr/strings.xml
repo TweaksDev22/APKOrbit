@@ -286,4 +286,12 @@
     <string name="cache_body">Resimler, kopyalar ve artıklar: %1$s</string>
     <string name="cache_freed">%1$s boşaltıldı ✓</string>
     <string name="tile_pending">%1$d bekliyor</string>
+    <string name="discover_new_week">Bu hafta yeni</string>
+    <string name="discover_new_month">Bu ay yeni</string>
+    <string name="follow_follow">Takip et</string>
+    <string name="follow_following">Takip ediliyor ✓</string>
+    <string name="follow_hint">Bu geliştirici yeni bir uygulama yayınladığında bildirim alacaksınız.</string>
+    <string name="follow_section">Takip ettiğiniz geliştiriciler</string>
+    <string name="follow_new_app">%1$s yeni bir uygulama yayınladı</string>
+    <string name="follow_new_app_body">%1$s çıktı. Görmek için dokunun.</string>
 </resources>

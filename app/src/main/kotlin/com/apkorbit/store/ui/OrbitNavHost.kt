@@ -188,6 +188,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
                     onApp = openApp,
                     contentPadding = barSpace,
                     onCategory = { url, title -> nav.navigate(Routes.category(url, title)) },
+                    onDeveloper = { id, name -> nav.navigate(Routes.developer(id, name)) },
                 )
             }
             composable(Routes.SEARCH) { SearchScreen(onApp = openApp, contentPadding = barSpace) }

@@ -303,4 +303,12 @@
     <string name="cache_body">الصور والنسخ المحفوظة والبقايا: %1$s</string>
     <string name="cache_freed">تم توفير %1$s ✓</string>
     <string name="tile_pending">%1$d بانتظار التحديث</string>
+    <string name="discover_new_week">جديد هذا الأسبوع</string>
+    <string name="discover_new_month">جديد هذا الشهر</string>
+    <string name="follow_follow">متابعة</string>
+    <string name="follow_following">تتابعه ✓</string>
+    <string name="follow_hint">بيوصلك تنبيه لما ينزّل هذا المطوّر تطبيق جديد.</string>
+    <string name="follow_section">مطوّرون تتابعهم</string>
+    <string name="follow_new_app">جديد من %1$s</string>
+    <string name="follow_new_app_body">نزل %1$s للتو. اضغط لتشوفه.</string>
 </resources>

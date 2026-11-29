@@ -106,7 +106,7 @@ fun RatingBars(average: Float, count: Long, stars: List<Long>) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(90.dp)) {
             Text(String.format(java.util.Locale.US, "%.1f", average), style = MaterialTheme.typography.headlineMedium)
             Stars(average.toInt())
-            Text("⁦$count⁩", style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
+            Text("\u2066$count\u2069", style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
         }
         Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             stars.forEachIndexed { i, n ->
@@ -355,7 +355,28 @@ fun DeveloperScreen(developerId: String, name: String, onApp: (String) -> Unit, 
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (s.data.imageUrl.isNotBlank()) AppIcon(s.data.imageUrl, 56.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(s.data.name.ifBlank { name }, style = MaterialTheme.typography.titleLarge)
+                        Text(s.data.name.ifBlank { name }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    }
+                    val following by g.local.following.collectAsState()
+                    val followed = following.any { it.id == developerId }
+                    val devName = s.data.name.ifBlank { name }
+                    val toggle = {
+                        if (followed) g.local.unfollow(developerId)
+                        else g.local.follow(
+                            com.apkorbit.store.data.local.FollowedDeveloper(
+                                developerId, devName, s.data.imageUrl,
+                                s.data.sections.flatMap { sec -> sec.apps.map { it.packageName } }.toSet(),
+                            ),
+                        )
+                    }
+                    val label = stringResource(if (followed) R.string.follow_following else R.string.follow_follow)
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                        if (followed) com.apkorbit.store.ui.components.GhostButton(label, toggle)
+                        else com.apkorbit.store.ui.components.GlowButton(label, toggle)
+                    }
+                    if (followed) {
+                        Text(stringResource(R.string.follow_hint), style = MaterialTheme.typography.bodySmall, color = OrbitColors.TextDim,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     }
                     if (s.data.description.isNotBlank()) {
                         Text(s.data.description, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim, maxLines = 5,

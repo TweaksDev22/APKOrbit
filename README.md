@@ -82,6 +82,8 @@ Highlights:
 - **Home and charts:** for-you sections, trending, top free, top paid, top grossing, and a
   category grid.
 - **Recommendations:** "Because you installed …" sections based on your apps.
+- **New this week:** a shelf of apps that launched in the last few days, picked from the trending and top charts by their Play launch date (falls back to the last month when the week is quiet).
+- **Follow developers:** tap *Follow* on a developer's page and get a notification when they release a new app. Followed developers show up as chips on Discover.
 - **Search** with suggestions, voice search and paging.
 - **App pages:**
   - A full-screen screenshot viewer with swipe, pinch and double-tap zoom.

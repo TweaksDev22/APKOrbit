@@ -48,6 +48,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             if (!installNow) {
                 watchWishlist(graph)
                 watchAvailability(graph)
+                watchDevelopers(graph)
             }
             Result.success()
         } catch (_: Exception) {
@@ -62,6 +63,21 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             if (details.installable && details.versionCode > 0) {
                 graph.notifier.nowAvailable(pkg, details.summary.name)
                 graph.local.toggleWatch(pkg)
+            }
+        }
+    }
+
+    /** Followed developers: tells the user about apps that were not on their page before. */
+    private suspend fun watchDevelopers(graph: com.apkorbit.store.AppGraph) {
+        graph.local.following.value.forEach { dev ->
+            val page = runCatching { graph.store.developer(dev.id) }.getOrNull() ?: return@forEach
+            val apps = page.sections.flatMap { it.apps }.distinctBy { it.packageName }
+            if (apps.isEmpty()) return@forEach
+            val firstLook = dev.known.isEmpty()
+            val fresh = graph.local.markSeen(dev.id, apps.map { it.packageName }.toSet())
+            if (firstLook) return@forEach
+            apps.filter { it.packageName in fresh }.take(3).forEach {
+                graph.notifier.newFromDeveloper(it.packageName, it.name, page.name.ifBlank { dev.name })
             }
         }
     }

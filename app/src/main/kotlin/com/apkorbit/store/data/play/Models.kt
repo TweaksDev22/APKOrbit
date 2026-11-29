@@ -65,6 +65,10 @@ data class AppSection(
     val apps: List<AppSummary>,
 )
 
+/** Recently launched apps for the "New this week" shelf; [days] is the window they fell in. */
+@kotlinx.serialization.Serializable
+data class FreshApps(val apps: List<AppSummary>, val days: Int)
+
 data class SearchPage(
     val apps: List<AppSummary>,
     /** Opaque; pass back to [PlayStoreRepository.searchMore]. Null when there are no more pages. */

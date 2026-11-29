@@ -304,7 +304,27 @@ class PlayStoreRepository(
         web.apps.relatedClusters(packageName).map(PlayMapper::section).filter { it.apps.isNotEmpty() }
     }
 
-    /** A developer's page; needs the account (device lane). */
+    /**
+     * "New this week": Play has no list of new releases, so this looks up the launch date of the
+     * apps in the trending and top charts and on the home page, newest first. Falls back to the
+     * last 30 days when too few launched this week.
+     */
+    suspend fun fresh(type: ContentType): FreshApps = persisted("fresh_$type", ttlMinutes = 60) { freshUncached(type) }
+
+    private suspend fun freshUncached(type: ContentType): FreshApps {
+        val pool = buildList {
+            runCatching { addAll(chart(type, ChartKind.TRENDING)) }
+            runCatching { home(type).forEach { addAll(it.apps) } }
+            runCatching { addAll(chart(type, ChartKind.TOP_FREE)) }
+        }.distinctBy { it.packageName }.take(Fresh.FRESH_POOL)
+        if (pool.isEmpty()) return FreshApps(emptyList(), Fresh.FRESH_DAYS)
+        val launched = call {
+            pool.map { it.packageName }.chunked(UPDATE_BATCH).flatMap { play.apps.details(it) }
+        }.mapNotNull { a -> Fresh.launchMillis(a.releasedAt).takeIf { it > 0 }?.let { PlayMapper.summary(a) to it } }
+        return Fresh.pickFresh(launched, System.currentTimeMillis())
+    }
+
+
     suspend fun developer(developerId: String): DeveloperPage = call {
         val d = play.apps.developerStream(developerId)
         DeveloperPage(
@@ -396,5 +416,28 @@ class PlayStoreRepository(
 
     private companion object {
         const val UPDATE_BATCH = 50
+    }
+}
+
+/** Picks the "New this week" apps from launch times. */
+internal object Fresh {
+    const val FRESH_POOL = 150
+    const val FRESH_DAYS = 7
+    private const val FRESH_FALLBACK_DAYS = 30
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+    /** Play gives the launch time in seconds or milliseconds depending on the endpoint. */
+    internal fun launchMillis(raw: Long): Long = when {
+        raw <= 0 -> 0
+        raw < 100_000_000_000L -> raw * 1000
+        else -> raw
+    }
+
+    /** Launched in the last week, or the last month when the week has fewer than 3; newest first. */
+    internal fun pickFresh(launched: List<Pair<AppSummary, Long>>, now: Long, max: Int = 20): FreshApps {
+        fun within(days: Int) = launched.filter { (_, t) -> t <= now && now - t <= days * DAY_MS }
+        val week = within(FRESH_DAYS)
+        val (days, list) = if (week.size >= 3) FRESH_DAYS to week else FRESH_FALLBACK_DAYS to within(FRESH_FALLBACK_DAYS)
+        return FreshApps(list.sortedByDescending { it.second }.map { it.first }.take(max), days)
     }
 }

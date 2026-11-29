@@ -53,6 +53,10 @@ data class PendingUpdate(val packageName: String, val name: String, val versionC
  * Small things APKOrbit remembers on the device: ignored updates, the download history and the
  * last list of available updates (read by the home-screen widget).
  */
+/** A developer the user follows; [known] are the apps already seen, so only new ones notify. */
+@Serializable
+data class FollowedDeveloper(val id: String, val name: String, val imageUrl: String = "", val known: Set<String> = emptySet())
+
 class LocalStore(context: Context) {
     private val prefs = context.getSharedPreferences("local", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -165,6 +169,34 @@ class LocalStore(context: Context) {
         ?.let { runCatching { json.decodeFromString(ListSerializer(PendingUpdate.serializer()), it) }.getOrNull() }
         .orEmpty()
 
+    // ---- Followed developers -----------------------------------------------------------------
+
+    private val _following = MutableStateFlow(loadFollowing())
+    val following: StateFlow<List<FollowedDeveloper>> = _following.asStateFlow()
+
+    fun isFollowing(id: String) = _following.value.any { it.id == id }
+
+    fun follow(dev: FollowedDeveloper) = saveFollowing(_following.value.filterNot { it.id == dev.id } + dev)
+
+    fun unfollow(id: String) = saveFollowing(_following.value.filterNot { it.id == id })
+
+    /** Adds [seen] to what the developer is known to have; returns the apps that are new. */
+    fun markSeen(id: String, seen: Set<String>): Set<String> {
+        val dev = _following.value.firstOrNull { it.id == id } ?: return emptySet()
+        val fresh = seen - dev.known
+        if (fresh.isNotEmpty()) saveFollowing(_following.value.map { if (it.id == id) it.copy(known = it.known + seen) else it })
+        return fresh
+    }
+
+    private fun saveFollowing(list: List<FollowedDeveloper>) {
+        _following.value = list
+        prefs.edit { putString(KEY_FOLLOWING, json.encodeToString(ListSerializer(FollowedDeveloper.serializer()), list)) }
+    }
+
+    private fun loadFollowing(): List<FollowedDeveloper> = prefs.getString(KEY_FOLLOWING, null)
+        ?.let { runCatching { json.decodeFromString(ListSerializer(FollowedDeveloper.serializer()), it) }.getOrNull() }
+        .orEmpty()
+
     companion object {
         const val ALL_VERSIONS = -1L
         private const val MAX_HISTORY = 300
@@ -173,6 +205,7 @@ class LocalStore(context: Context) {
         private const val KEY_UPDATES = "updates"
         private const val KEY_COLLECTIONS = "collections"
         private const val KEY_WATCHED = "watched"
+        private const val KEY_FOLLOWING = "following"
     }
 }
 

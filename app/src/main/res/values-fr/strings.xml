@@ -286,4 +286,12 @@
     <string name="cache_body">Images, copies et restes : %1$s</string>
     <string name="cache_freed">%1$s libérés ✓</string>
     <string name="tile_pending">%1$d en attente</string>
+    <string name="discover_new_week">Nouveau cette semaine</string>
+    <string name="discover_new_month">Nouveau ce mois-ci</string>
+    <string name="follow_follow">Suivre</string>
+    <string name="follow_following">Suivi ✓</string>
+    <string name="follow_hint">Vous serez averti quand ce développeur publiera une nouvelle app.</string>
+    <string name="follow_section">Développeurs suivis</string>
+    <string name="follow_new_app">Nouveau de %1$s</string>
+    <string name="follow_new_app_body">%1$s vient de sortir. Touchez pour voir.</string>
 </resources>
