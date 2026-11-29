@@ -52,7 +52,8 @@ class Notifier(appContext: Context) {
             update -> R.string.notif_updating
             else -> R.string.notif_downloading
         }
-        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS))
+        running(packageName, context.getString(title, label) + (progress?.let { " · ${(it * 100).toInt()}%" } ?: ""))
+        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS), downloads = true)
             .setSmallIcon(R.drawable.ic_notif_orbit)
             .setLargeIcon(icon)
             .setContentText(detail)
@@ -65,16 +66,28 @@ class Notifier(appContext: Context) {
     }
 
     fun installed(packageName: String, label: String, update: Boolean = false, icon: android.graphics.Bitmap? = null) = post(packageName.hashCode()) {
-        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS))
+        done(packageName)
+        val launch = appContext.packageManager.getLaunchIntentForPackage(packageName)
+        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS), downloads = true)
             .setSmallIcon(R.drawable.ic_notif_orbit)
             .setLargeIcon(icon)
+            .apply {
+                // "Open" right from the notification.
+                if (launch != null) {
+                    addAction(
+                        0, context.getString(R.string.details_open),
+                        PendingIntent.getActivity(appContext, ("open$packageName").hashCode(), launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                    )
+                }
+            }
             .setContentTitle(context.getString(if (update) R.string.notif_updated else R.string.notif_installed, label))
             .setAutoCancel(true)
             .setContentIntent(open(packageName))
     }
 
     fun failed(packageName: String, label: String, reason: String) = post(packageName.hashCode()) {
-        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS))
+        done(packageName)
+        themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS), downloads = true)
             .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.notif_failed, label))
             .setContentText(reason)
@@ -82,7 +95,43 @@ class Notifier(appContext: Context) {
             .setContentIntent(open(packageName))
     }
 
-    fun cancel(packageName: String) = manager.cancel(packageName.hashCode())
+    fun cancel(packageName: String) {
+        manager.cancel(packageName.hashCode())
+        done(packageName)
+    }
+
+    // ---- Grouping: several downloads fold into one expandable notification ----------------
+
+    private val active = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun grouped() = AppSettings(appContext).groupNotifications
+
+    /** Records a running download and refreshes the group's summary. */
+    private fun running(packageName: String, line: String) {
+        active[packageName] = line
+        summary()
+    }
+
+    private fun done(packageName: String) {
+        if (active.remove(packageName) != null) summary()
+    }
+
+    private fun summary() {
+        if (!grouped() || active.size < 2) {
+            manager.cancel(ID_SUMMARY)
+            return
+        }
+        val lines = active.values.toList()
+        post(ID_SUMMARY) {
+            themed(NotificationCompat.Builder(context, CHANNEL_DOWNLOADS), downloads = true)
+                .setContentTitle(context.getString(R.string.notif_group_title, lines.size))
+                .setStyle(NotificationCompat.InboxStyle().also { style -> lines.take(6).forEach(style::addLine) })
+                .setGroup(GROUP)
+                .setGroupSummary(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+        }
+    }
 
     /** Android needs the user to confirm an install while APKOrbit is in the background. */
     fun confirmInstall(packageName: String, confirm: Intent) = post(packageName.hashCode()) {
@@ -141,9 +190,10 @@ class Notifier(appContext: Context) {
     }
 
     /** Every notification wears the theme: the orbit glyph tinted with the theme's accent. */
-    private fun themed(builder: NotificationCompat.Builder): NotificationCompat.Builder = builder
+    private fun themed(builder: NotificationCompat.Builder, downloads: Boolean = false): NotificationCompat.Builder = builder
         .setSmallIcon(R.drawable.ic_notif_orbit)
         .setColor(accent())
+        .apply { if (downloads && grouped()) setGroup(GROUP) }
 
     fun accent(): Int = com.apkorbit.store.ui.theme.ThemeState.palette.primary.let {
         android.graphics.Color.argb((it.alpha * 255).toInt(), (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt())
@@ -185,5 +235,7 @@ class Notifier(appContext: Context) {
         const val CHANNEL_DOWNLOADS = "downloads"
         const val CHANNEL_UPDATES = "updates"
         private const val ID_UPDATES = 1001
+        private const val ID_SUMMARY = 1002
+        private const val GROUP = "com.apkorbit.store.downloads"
     }
 }

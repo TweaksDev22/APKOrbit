@@ -218,4 +218,16 @@
     <string name="display_large">Grande</string>
     <string name="display_compact">Vista compacta</string>
     <string name="display_compact_body">Elementos algo más pequeños, más apps en pantalla</string>
+    <string name="settings_subtitle">Apariencia, actualizaciones, notificaciones, pagos</string>
+    <string name="settings_section_updates">Actualizaciones y descargas</string>
+    <string name="settings_section_notifications">Notificaciones y respuesta</string>
+    <string name="settings_smallest_first">Primero las más pequeñas</string>
+    <string name="settings_smallest_first_body">\"Actualizar todo\" empieza por las pequeñas</string>
+    <string name="settings_group">Una notificación para descargas</string>
+    <string name="settings_group_body">Varias descargas en una sola notificación</string>
+    <string name="settings_sound">Sonido al terminar la instalación</string>
+    <string name="settings_sound_body">El breve tono de APKOrbit</string>
+    <string name="settings_haptics">Vibración ligera</string>
+    <string name="settings_haptics_body">Al tocar y al terminar una instalación</string>
+    <string name="notif_group_title">%1$d descargas en curso</string>
 </resources>

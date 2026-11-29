@@ -48,6 +48,26 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_COMPACT, false)
         set(value) = prefs.edit { putBoolean(KEY_COMPACT, value) }
 
+    /** "Update all" and auto-update start with the smallest downloads, so most apps finish fast. */
+    var smallestFirst: Boolean
+        get() = prefs.getBoolean(KEY_SMALLEST_FIRST, true)
+        set(value) = prefs.edit { putBoolean(KEY_SMALLEST_FIRST, value) }
+
+    /** Several downloads share one expandable notification instead of one each. */
+    var groupNotifications: Boolean
+        get() = prefs.getBoolean(KEY_GROUP, true)
+        set(value) = prefs.edit { putBoolean(KEY_GROUP, value) }
+
+    /** A short chime when an install or update finishes. */
+    var installSound: Boolean
+        get() = prefs.getBoolean(KEY_SOUND, true)
+        set(value) = prefs.edit { putBoolean(KEY_SOUND, value) }
+
+    /** Light vibration on taps and when an install finishes. */
+    var haptics: Boolean
+        get() = prefs.getBoolean(KEY_HAPTICS, true)
+        set(value) = prefs.edit { putBoolean(KEY_HAPTICS, value) }
+
     /** Change the home-screen icon's colors along with the theme. */
     var themedIcon: Boolean
         get() = prefs.getBoolean(KEY_THEMED_ICON, true)
@@ -97,6 +117,10 @@ class AppSettings(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_UPDATE_ALERTS = "update_alerts"
         private const val KEY_AUTO_UPDATE = "auto_update"
+        private const val KEY_SMALLEST_FIRST = "smallest_first"
+        private const val KEY_GROUP = "group_notifications"
+        private const val KEY_SOUND = "install_sound"
+        private const val KEY_HAPTICS = "haptics"
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_COMPACT = "compact"
         private const val KEY_THEMED_ICON = "themed_icon"

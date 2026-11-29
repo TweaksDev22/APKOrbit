@@ -88,6 +88,7 @@ object Routes {
     const val CATEGORY = "category?url={url}&title={title}"
     const val DEVELOPER = "developer/{id}?name={name}"
     const val HISTORY = "history"
+    const val SETTINGS = "settings"
     fun reviews(pkg: String) = "reviews/$pkg"
     fun category(url: String, title: String) = "category?url=${android.net.Uri.encode(url)}&title=${android.net.Uri.encode(title)}"
     fun developer(id: String, name: String) = "developer/${android.net.Uri.encode(id)}?name=${android.net.Uri.encode(name)}"
@@ -185,6 +186,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
                     onAddAccount = { nav.navigate(Routes.ADD_ACCOUNT) },
                     contentPadding = barSpace,
                     onHistory = { nav.navigate(Routes.HISTORY) },
+                    onSettings = { nav.navigate(Routes.SETTINGS) },
                 )
             }
             composable(Routes.DETAILS, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) { e ->
@@ -234,6 +236,9 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
                 com.apkorbit.store.ui.screens.CollectionScreen(
                     e.arguments?.getString("id").orEmpty(), onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
                 )
+            }
+            composable(Routes.SETTINGS) {
+                com.apkorbit.store.ui.screens.SettingsScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.HISTORY) {
                 com.apkorbit.store.ui.screens.HistoryScreen(onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() })

@@ -218,4 +218,16 @@
     <string name="display_large">Grand</string>
     <string name="display_compact">Affichage compact</string>
     <string name="display_compact_body">Éléments un peu plus petits, plus d\'applis à l\'écran</string>
+    <string name="settings_subtitle">Apparence, mises à jour, notifications, paiements</string>
+    <string name="settings_section_updates">Mises à jour et téléchargements</string>
+    <string name="settings_section_notifications">Notifications et retours</string>
+    <string name="settings_smallest_first">Les plus petites d\'abord</string>
+    <string name="settings_smallest_first_body">« Tout mettre à jour » commence par les petites mises à jour</string>
+    <string name="settings_group">Une seule notification de téléchargement</string>
+    <string name="settings_group_body">Plusieurs téléchargements regroupés dans une notification</string>
+    <string name="settings_sound">Son à la fin d\'une installation</string>
+    <string name="settings_sound_body">Le petit carillon d\'APKOrbit</string>
+    <string name="settings_haptics">Vibration légère</string>
+    <string name="settings_haptics_body">Aux appuis et à la fin d\'une installation</string>
+    <string name="notif_group_title">%1$d téléchargements en cours</string>
 </resources>

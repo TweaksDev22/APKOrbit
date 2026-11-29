@@ -66,9 +66,13 @@ fun Modifier.bouncyClick(enabled: Boolean = true, onClick: () -> Unit): Modifier
         androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 600f),
         label = "press",
     )
+    val view = androidx.compose.ui.platform.LocalView.current
     this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), enabled = enabled, onClick = onClick)
+        .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), enabled = enabled) {
+            com.apkorbit.store.system.Feedback.tap(view)
+            onClick()
+        }
 }
 
 /**

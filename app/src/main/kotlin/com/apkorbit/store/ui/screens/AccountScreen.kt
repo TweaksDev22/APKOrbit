@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +49,12 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Vibration
+import com.apkorbit.store.ui.components.bouncyClick
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.ViewCompact
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -63,19 +70,27 @@ import com.apkorbit.store.ui.theme.glass
 import coil3.compose.AsyncImage
 
 @Composable
-fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHistory: () -> Unit = {}) {
+fun AccountScreen(
+    onAddAccount: () -> Unit,
+    contentPadding: PaddingValues,
+    onHistory: () -> Unit = {},
+    onSettings: () -> Unit = {},
+) {
     val g = graph
     val accounts by g.accounts.accounts.collectAsState()
     val active by g.accounts.active.collectAsState()
-    val companionInstalled = remember { g.microg.isCompanionInstalled() }
-    val activity = androidx.activity.compose.LocalActivity.current
 
     Column(
         Modifier.fillMaxSize().statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp),
     ) {
-        Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(20.dp, 16.dp))
+        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Box(Modifier.size(44.dp).glass(CircleShape).bouncyClick(onClick = onSettings), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Settings, null)
+            }
+        }
 
         // Hero card for the active identity
         Column(
@@ -104,102 +119,163 @@ fun AccountScreen(onAddAccount: () -> Unit, contentPadding: PaddingValues, onHis
         }
         ActionRow(Icons.Rounded.Add, stringResource(R.string.account_add), onAddAccount)
 
-        SectionTitle(stringResource(R.string.account_settings))
-        var sheet by remember { mutableStateOf<Sheet?>(null) }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SettingButton(
-                icon = Icons.Rounded.Palette,
-                title = stringResource(R.string.settings_theme),
-                value = stringResource(themeName(ThemeState.choice)),
-                modifier = Modifier.weight(1f),
-            ) { sheet = Sheet.THEME }
-            SettingButton(
-                icon = Icons.Rounded.Translate,
-                title = stringResource(R.string.account_language),
-                value = g.settings.language.nativeName,
-                modifier = Modifier.weight(1f),
-            ) { sheet = Sheet.LANGUAGE }
-        }
         Spacer(Modifier.height(12.dp))
-        DisplayCard(
-            textScale = com.apkorbit.store.ui.theme.DisplayState.textScale,
-            compact = com.apkorbit.store.ui.theme.DisplayState.compact,
-            onText = { g.settings.textScale = it; com.apkorbit.store.ui.theme.DisplayState.textScale = it },
-            onCompact = { g.settings.compact = it; com.apkorbit.store.ui.theme.DisplayState.compact = it },
-        )
-        Spacer(Modifier.height(12.dp))
-        var alerts by remember { mutableStateOf(g.settings.updateAlerts) }
-        var auto by remember { mutableStateOf(g.settings.autoUpdate) }
-        var wifiOnly by remember { mutableStateOf(g.settings.autoUpdateWifiOnly) }
-        val reschedule = { activity?.let { com.apkorbit.store.notify.UpdateCheckWorker.schedule(it) } }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)) {
-            ToggleRow(Icons.Rounded.Autorenew, stringResource(R.string.settings_auto_update), stringResource(R.string.settings_auto_update_body), auto) {
-                auto = it; g.settings.autoUpdate = it; reschedule()
+            NavRow(Icons.Rounded.Settings, stringResource(R.string.account_settings), stringResource(R.string.settings_subtitle), onSettings)
+            Divider()
+            NavRow(Icons.Rounded.History, stringResource(R.string.history_title), null, onHistory)
+        }
+    }
+}
+
+/** Every setting in one tidy place, grouped like a phone's own Settings. */
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val g = graph
+    val activity = androidx.activity.compose.LocalActivity.current
+    val companionInstalled = remember { g.microg.isCompanionInstalled() }
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
+
+    Column(Modifier.fillMaxSize()) {
+        BackBar(stringResource(R.string.account_settings), onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
+
+            // ---- Appearance
+            SectionTitle(stringResource(R.string.account_appearance))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingButton(
+                    icon = Icons.Rounded.Palette,
+                    title = stringResource(R.string.settings_theme),
+                    value = stringResource(themeName(ThemeState.choice)),
+                    modifier = Modifier.weight(1f),
+                ) { sheet = Sheet.THEME }
+                SettingButton(
+                    icon = Icons.Rounded.Translate,
+                    title = stringResource(R.string.account_language),
+                    value = g.settings.language.nativeName,
+                    modifier = Modifier.weight(1f),
+                ) { sheet = Sheet.LANGUAGE }
             }
-            androidx.compose.animation.AnimatedVisibility(auto) {
-                ToggleRow(Icons.Rounded.Wifi, stringResource(R.string.settings_wifi_only), null, wifiOnly, indent = true) {
-                    wifiOnly = it; g.settings.autoUpdateWifiOnly = it; reschedule()
+            Spacer(Modifier.height(12.dp))
+            DisplayCard(
+                textScale = com.apkorbit.store.ui.theme.DisplayState.textScale,
+                compact = com.apkorbit.store.ui.theme.DisplayState.compact,
+                onText = { g.settings.textScale = it; com.apkorbit.store.ui.theme.DisplayState.textScale = it },
+                onCompact = { g.settings.compact = it; com.apkorbit.store.ui.theme.DisplayState.compact = it },
+            )
+
+            // ---- Updates & downloads
+            SectionTitle(stringResource(R.string.settings_section_updates))
+            var auto by remember { mutableStateOf(g.settings.autoUpdate) }
+            var wifiOnly by remember { mutableStateOf(g.settings.autoUpdateWifiOnly) }
+            var smallest by remember { mutableStateOf(g.settings.smallestFirst) }
+            val reschedule = { activity?.let { com.apkorbit.store.notify.UpdateCheckWorker.schedule(it) } }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)) {
+                ToggleRow(Icons.Rounded.Autorenew, stringResource(R.string.settings_auto_update), stringResource(R.string.settings_auto_update_body), auto) {
+                    auto = it; g.settings.autoUpdate = it; reschedule()
+                }
+                androidx.compose.animation.AnimatedVisibility(auto) {
+                    ToggleRow(Icons.Rounded.Wifi, stringResource(R.string.settings_wifi_only), null, wifiOnly, indent = true) {
+                        wifiOnly = it; g.settings.autoUpdateWifiOnly = it; reschedule()
+                    }
+                }
+                Divider()
+                ToggleRow(Icons.Rounded.Sort, stringResource(R.string.settings_smallest_first), stringResource(R.string.settings_smallest_first_body), smallest) {
+                    smallest = it; g.settings.smallestFirst = it
+                }
+                BackgroundRow()
+            }
+
+            // ---- Notifications & feel
+            SectionTitle(stringResource(R.string.settings_section_notifications))
+            var alerts by remember { mutableStateOf(g.settings.updateAlerts) }
+            var grouped by remember { mutableStateOf(g.settings.groupNotifications) }
+            var sound by remember { mutableStateOf(g.settings.installSound) }
+            var haptics by remember { mutableStateOf(g.settings.haptics) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large)) {
+                ToggleRow(Icons.Rounded.NotificationsActive, stringResource(R.string.settings_notifications), stringResource(R.string.settings_update_alerts), alerts) {
+                    alerts = it; g.settings.updateAlerts = it; reschedule()
+                }
+                Divider()
+                ToggleRow(Icons.Rounded.Layers, stringResource(R.string.settings_group), stringResource(R.string.settings_group_body), grouped) {
+                    grouped = it; g.settings.groupNotifications = it
+                }
+                Divider()
+                ToggleRow(Icons.Rounded.MusicNote, stringResource(R.string.settings_sound), stringResource(R.string.settings_sound_body), sound) {
+                    sound = it; g.settings.installSound = it
+                    if (it) com.apkorbit.store.system.Feedback.chime(g.appContext)
+                }
+                Divider()
+                ToggleRow(Icons.Rounded.Vibration, stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_body), haptics) {
+                    haptics = it; g.settings.haptics = it; com.apkorbit.store.system.Feedback.hapticsOn = it
                 }
             }
-            BackgroundRow()
-            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(OrbitColors.Stroke))
-            ToggleRow(Icons.Rounded.NotificationsActive, stringResource(R.string.settings_notifications), stringResource(R.string.settings_update_alerts), alerts) {
-                alerts = it; g.settings.updateAlerts = it; reschedule()
+
+            // ---- Payments
+            SectionTitle(stringResource(R.string.account_payments))
+            PaymentsCard(
+                companionInstalled = companionInstalled,
+                onOpenCompanion = { g.microg.companionSettingsIntent()?.let { activity?.startActivity(it) } },
+            )
+
+            // ---- About
+            SectionTitle(stringResource(R.string.account_about))
+            CreditsCard()
+        }
+    }
+
+    when (sheet) {
+        Sheet.THEME -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.settings_theme)) {
+            ThemePicker(selected = ThemeState.choice) { choice ->
+                ThemeState.choice = choice
+                g.settings.theme = choice
+                if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.apply(activity, choice)
+            }
+            var themedIcon by remember { mutableStateOf(g.settings.themedIcon) }
+            ToggleRow(Icons.Rounded.Palette, stringResource(R.string.settings_themed_icon), stringResource(R.string.settings_themed_icon_body), themedIcon) {
+                themedIcon = it
+                g.settings.themedIcon = it
+                activity?.let { a -> com.apkorbit.store.system.IconSwitcher.apply(a, if (it) ThemeState.choice else ThemeChoice.ORBIT) }
             }
         }
-
-        when (sheet) {
-            Sheet.THEME -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.settings_theme)) {
-                ThemePicker(selected = ThemeState.choice) { choice ->
-                    ThemeState.choice = choice
-                    g.settings.theme = choice
-                    if (g.settings.themedIcon && activity != null) com.apkorbit.store.system.IconSwitcher.apply(activity, choice)
-                }
-                var themedIcon by remember { mutableStateOf(g.settings.themedIcon) }
-                ToggleRow(Icons.Rounded.Palette, stringResource(R.string.settings_themed_icon), stringResource(R.string.settings_themed_icon_body), themedIcon) {
-                    themedIcon = it
-                    g.settings.themedIcon = it
-                    activity?.let { a -> com.apkorbit.store.system.IconSwitcher.apply(a, if (it) ThemeState.choice else ThemeChoice.ORBIT) }
-                }
-            }
-            Sheet.LANGUAGE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.account_language)) {
-                AppLanguage.entries.forEach { language ->
-                    LanguageRow(language, selected = g.settings.language == language) {
-                        sheet = null
-                        if (g.settings.language != language) {
-                            g.settings.language = language
-                            // Re-mint the Play session in the new language, silently, via microG.
-                            g.refreshActiveAccount()
-                            // Drop screens' cached lists so everything reloads in the new language.
-                            (activity as? androidx.activity.ComponentActivity)?.viewModelStore?.clear()
-                            activity?.recreate()
-                        }
+        Sheet.LANGUAGE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.account_language)) {
+            AppLanguage.entries.forEach { language ->
+                LanguageRow(language, selected = g.settings.language == language) {
+                    sheet = null
+                    if (g.settings.language != language) {
+                        g.settings.language = language
+                        // Re-mint the Play session in the new language, silently, via microG.
+                        g.refreshActiveAccount()
+                        // Drop screens' cached lists so everything reloads in the new language.
+                        (activity as? androidx.activity.ComponentActivity)?.viewModelStore?.clear()
+                        activity?.recreate()
                     }
                 }
             }
-            null -> Unit
         }
+        null -> Unit
+    }
+}
 
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).glass(MaterialTheme.shapes.large).clickable(onClick = onHistory)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.History, null, tint = OrbitColors.Teal)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.history_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = OrbitColors.TextDim)
+@Composable
+private fun Divider() = Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(OrbitColors.Stroke))
+
+/** A row that opens another page. */
+@Composable
+private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(OrbitColors.Accent), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = OrbitColors.OnAccent, modifier = Modifier.size(20.dp))
         }
-
-        SectionTitle(stringResource(R.string.account_payments))
-        PaymentsCard(
-            companionInstalled = companionInstalled,
-            onOpenCompanion = { g.microg.companionSettingsIntent()?.let { activity?.startActivity(it) } },
-        )
-
-        SectionTitle(stringResource(R.string.account_about))
-        CreditsCard()
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = OrbitColors.TextDim)
     }
 }
 

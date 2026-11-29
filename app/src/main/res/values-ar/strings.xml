@@ -235,4 +235,16 @@
     <string name="display_large">كبير</string>
     <string name="display_compact">عرض مضغوط</string>
     <string name="display_compact_body">عناصر أصغر قليلاً لتظهر تطبيقات أكثر في الشاشة</string>
+    <string name="settings_subtitle">المظهر، التحديثات، الإشعارات، الدفع</string>
+    <string name="settings_section_updates">التحديثات والتنزيلات</string>
+    <string name="settings_section_notifications">الإشعارات والتفاعل</string>
+    <string name="settings_smallest_first">الأصغر أولاً</string>
+    <string name="settings_smallest_first_body">\"تحديث الكل\" يبدأ بالتحديثات الصغيرة لتنتهي بسرعة</string>
+    <string name="settings_group">إشعار واحد للتنزيلات</string>
+    <string name="settings_group_body">عدة تنزيلات تُجمع في إشعار واحد قابل للتوسيع</string>
+    <string name="settings_sound">صوت عند انتهاء التثبيت</string>
+    <string name="settings_sound_body">نغمة APKOrbit القصيرة</string>
+    <string name="settings_haptics">اهتزاز خفيف</string>
+    <string name="settings_haptics_body">عند لمس الأزرار وعند انتهاء التثبيت</string>
+    <string name="notif_group_title">%1$d تنزيلات جارية</string>
 </resources>

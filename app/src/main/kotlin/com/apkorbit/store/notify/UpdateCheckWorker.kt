@@ -27,6 +27,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         return try {
             val all = graph.store.checkUpdates(graph.installedApps.forUpdateCheck())
             val updates = graph.local.partition(all).first // ignored updates stay out
+                .let { list -> if (settings.smallestFirst) list.sortedBy { it.downloadBytes } else list }
             graph.local.saveUpdates(updates)
             com.apkorbit.store.widget.UpdatesWidget.refresh(applicationContext)
             val installNow = inputData.getBoolean(KEY_INSTALL_ALL, false)

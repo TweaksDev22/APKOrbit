@@ -218,4 +218,16 @@
     <string name="display_large">Büyük</string>
     <string name="display_compact">Sıkı görünüm</string>
     <string name="display_compact_body">Biraz daha küçük öğeler, ekranda daha çok uygulama</string>
+    <string name="settings_subtitle">Görünüm, güncellemeler, bildirimler, ödemeler</string>
+    <string name="settings_section_updates">Güncellemeler ve indirmeler</string>
+    <string name="settings_section_notifications">Bildirimler ve his</string>
+    <string name="settings_smallest_first">Önce en küçükler</string>
+    <string name="settings_smallest_first_body">\"Tümünü güncelle\" küçük güncellemelerle başlar</string>
+    <string name="settings_group">İndirmeler için tek bildirim</string>
+    <string name="settings_group_body">Birden fazla indirme tek bildirimde toplanır</string>
+    <string name="settings_sound">Yükleme bitince ses</string>
+    <string name="settings_sound_body">APKOrbit\'in kısa zil sesi</string>
+    <string name="settings_haptics">Hafif titreşim</string>
+    <string name="settings_haptics_body">Dokunuşlarda ve yükleme bitince</string>
+    <string name="notif_group_title">%1$d indirme sürüyor</string>
 </resources>

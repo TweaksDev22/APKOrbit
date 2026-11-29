@@ -210,6 +210,9 @@ class InstallManager(
                 set(pkg, InstallState.Installed)
                 notifier.installed(pkg, r.label, update = updating, icon = icon)
                 history(success = true)
+                val prefs = com.apkorbit.store.data.settings.AppSettings(context)
+                if (prefs.installSound) com.apkorbit.store.system.Feedback.chime(context)
+                com.apkorbit.store.system.Feedback.success(context)
                 events.poke()
             } else {
                 val reason = (result as AppInstaller.Result.Failure).message

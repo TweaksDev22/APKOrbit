@@ -166,7 +166,10 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     fun update(u: AppUpdate) =
         app.installs.install(u.app.packageName, u.newVersionCode, u.offerType, u.app.name, u.app.iconUrl, u.newVersionName)
 
-    fun updateAll() = (updates as? UiState.Ready)?.data?.forEach(::update)
+    /** Smallest first (if chosen), so most apps finish quickly. */
+    fun updateAll() = (updates as? UiState.Ready)?.data
+        ?.let { list -> if (app.settings.smallestFirst) list.sortedBy { it.downloadBytes } else list }
+        ?.forEach(::update)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

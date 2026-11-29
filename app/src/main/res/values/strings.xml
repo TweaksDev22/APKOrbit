@@ -219,4 +219,16 @@
     <string name="display_large">Large</string>
     <string name="display_compact">Compact layout</string>
     <string name="display_compact_body">Slightly smaller items, more apps on screen</string>
+    <string name="settings_subtitle">Appearance, updates, notifications, payments</string>
+    <string name="settings_section_updates">Updates and downloads</string>
+    <string name="settings_section_notifications">Notifications and feel</string>
+    <string name="settings_smallest_first">Smallest first</string>
+    <string name="settings_smallest_first_body">\"Update all\" starts with small updates so they finish fast</string>
+    <string name="settings_group">One notification for downloads</string>
+    <string name="settings_group_body">Several downloads fold into one expandable notification</string>
+    <string name="settings_sound">Sound when an install finishes</string>
+    <string name="settings_sound_body">APKOrbit\'s short chime</string>
+    <string name="settings_haptics">Light vibration</string>
+    <string name="settings_haptics_body">On taps and when an install finishes</string>
+    <string name="notif_group_title">%1$d downloads in progress</string>
 </resources>
