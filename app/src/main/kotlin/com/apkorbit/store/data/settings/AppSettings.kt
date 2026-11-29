@@ -38,6 +38,16 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_UPDATE_ALERTS, true)
         set(value) = prefs.edit { putBoolean(KEY_UPDATE_ALERTS, value) }
 
+    /** The first-run guide was shown. */
+    var onboardingDone: Boolean
+        get() = prefs.getBoolean(KEY_ONBOARDING, false)
+        set(value) = prefs.edit { putBoolean(KEY_ONBOARDING, value) }
+
+    /** The version whose "What's new" the user has seen. */
+    var lastSeenVersion: String
+        get() = prefs.getString(KEY_SEEN_VERSION, "").orEmpty()
+        set(value) = prefs.edit { putString(KEY_SEEN_VERSION, value) }
+
     /** Text size: 0.9 small, 1.0 normal, 1.15 large. */
     var textScale: Float
         get() = prefs.getFloat(KEY_TEXT_SCALE, 1f)
@@ -124,6 +134,8 @@ class AppSettings(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_UPDATE_ALERTS = "update_alerts"
         private const val KEY_AUTO_UPDATE = "auto_update"
+        private const val KEY_ONBOARDING = "onboarding_done"
+        private const val KEY_SEEN_VERSION = "seen_version"
         private const val KEY_COUNTRY = "store_country"
         private const val KEY_SMALLEST_FIRST = "smallest_first"
         private const val KEY_GROUP = "group_notifications"

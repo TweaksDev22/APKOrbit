@@ -43,6 +43,15 @@ class LocalStoreTest {
     }
 
     @Test
+    fun watchListTogglesAndPersists() {
+        val store = LocalStore(context)
+        store.toggleWatch("com.game.soon")
+        assertEquals(setOf("com.game.soon"), LocalStore(context).watched.value)
+        store.toggleWatch("com.game.soon")
+        assertEquals(emptySet(), LocalStore(context).watched.value)
+    }
+
+    @Test
     fun pendingUpdatesRoundTrip() {
         val store = LocalStore(context)
         store.saveUpdates(listOf(update("a", 5)))

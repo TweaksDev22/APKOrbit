@@ -45,10 +45,24 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
                     graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
                 }
             }
-            if (!installNow) watchWishlist(graph)
+            if (!installNow) {
+                watchWishlist(graph)
+                watchAvailability(graph)
+            }
             Result.success()
         } catch (_: Exception) {
             Result.retry()
+        }
+    }
+
+    /** "Notify me when available": tells the user once an awaited app can be installed. */
+    private suspend fun watchAvailability(graph: com.apkorbit.store.AppGraph) {
+        graph.local.watched.value.forEach { pkg ->
+            val details = runCatching { graph.store.details(pkg) }.getOrNull() ?: return@forEach
+            if (details.installable && details.versionCode > 0) {
+                graph.notifier.nowAvailable(pkg, details.summary.name)
+                graph.local.toggleWatch(pkg)
+            }
         }
     }
 

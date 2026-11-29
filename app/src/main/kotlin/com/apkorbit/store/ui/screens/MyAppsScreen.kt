@@ -124,6 +124,44 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
         private set
     var restoreMessage by mutableStateOf<String?>(null)
 
+    // ---- Several apps at once (device tab) ----
+    var selected by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var removing by mutableStateOf(false)
+        private set
+
+    fun toggleSelect(pkg: String) {
+        selected = if (pkg in selected) selected - pkg else selected + pkg
+    }
+
+    fun clearSelection() { selected = emptySet() }
+
+    /** One Android confirmation per app, one after another. */
+    fun uninstallSelected() {
+        val list = selected.toList()
+        removing = true
+        viewModelScope.launch {
+            list.forEach { pkg -> runCatching { app.installs.uninstall(pkg) } }
+            selected = emptySet()
+            removing = false
+            refresh(force = true)
+        }
+    }
+
+    // ---- Apps from other stores ----
+    var others by mutableStateOf<Map<String, List<InstalledApps.LocalApp>>>(emptyMap())
+        private set
+
+    fun loadOthers() = viewModelScope.launch {
+        others = withContext(Dispatchers.IO) { app.installedApps.fromOtherStores() }
+    }
+
+    fun importOthers() {
+        app.installedApps.adopt(others.values.flatten().map { it.packageName })
+        others = emptyMap()
+        refresh(force = true)
+    }
+
     fun refreshWishlist() {
         viewModelScope.launch { wishlistState = load { app.wishlist.refresh(); Unit } }
     }
@@ -244,7 +282,35 @@ fun MyAppsScreen(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                     vm.restoreMessage?.let { Text(it, color = OrbitColors.Teal, modifier = Modifier.padding(horizontal = 20.dp)) }
-                    InstalledTab(vm.device, R.string.device_none, onApp, bottom) { vm.refresh(force = true) }
+                    LaunchedEffect(Unit) { vm.loadOthers() }
+                    // Apps another store installed: one tap to let APKOrbit look after them.
+                    if (vm.others.isNotEmpty()) {
+                        val count = vm.others.values.sumOf { it.size }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).glass(MaterialTheme.shapes.medium).padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.import_body, count, vm.others.keys.joinToString(", ")),
+                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+                            )
+                            androidx.compose.material3.TextButton(onClick = vm::importOthers) { Text(stringResource(R.string.import_action), color = OrbitColors.Teal) }
+                        }
+                    }
+                    // Selection bar for removing several apps.
+                    if (vm.selected.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).glass(MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.select_count, vm.selected.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.TextButton(onClick = vm::clearSelection) { Text(stringResource(R.string.details_cancel), color = OrbitColors.TextDim) }
+                            androidx.compose.material3.TextButton(onClick = vm::uninstallSelected, enabled = !vm.removing) {
+                                Text(stringResource(R.string.select_uninstall), color = OrbitColors.Danger)
+                            }
+                        }
+                    }
+                    InstalledTab(vm.device, R.string.device_none, onApp, bottom, selected = vm.selected, onSelect = vm::toggleSelect) { vm.refresh(force = true) }
                 }
                 3 -> LibraryTab(vm, onApp, onSignIn, bottom)
                 else -> WishlistTab(vm, onApp, bottom)
@@ -346,7 +412,15 @@ private fun UpdateButton(state: InstallState, onUpdate: () -> Unit) {
 }
 
 @Composable
-private fun InstalledTab(state: UiState<List<Listed>>, empty: Int, onApp: (String) -> Unit, padding: PaddingValues, onRetry: () -> Unit) {
+private fun InstalledTab(
+    state: UiState<List<Listed>>,
+    empty: Int,
+    onApp: (String) -> Unit,
+    padding: PaddingValues,
+    selected: Set<String>? = null,
+    onSelect: ((String) -> Unit)? = null,
+    onRetry: () -> Unit,
+) {
     when (state) {
         UiState.Loading -> Loading()
         is UiState.Error -> Scrollable { ErrorMessage(state.error, onRetry, Modifier.fillMaxWidth().padding(top = 80.dp)) }
@@ -355,13 +429,27 @@ private fun InstalledTab(state: UiState<List<Listed>>, empty: Int, onApp: (Strin
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
                 items(state.data, key = { it.first.packageName }) { (local, play) ->
-                    AppRow(
-                        play?.copy(name = local.label)
-                            ?: AppSummary(local.packageName, local.label, local.packageName, "", 0f, true, ""),
-                        onClick = { onApp(local.packageName) },
-                        subtitle = local.versionName.ifBlank { local.packageName },
-                        trailing = {},
-                    )
+                    val selecting = !selected.isNullOrEmpty()
+                    val isSelected = selected?.contains(local.packageName) == true
+                    // Long-press starts selecting; then taps toggle.
+                    Box {
+                        AppRow(
+                            play?.copy(name = local.label)
+                                ?: AppSummary(local.packageName, local.label, local.packageName, "", 0f, true, ""),
+                            onClick = { if (selecting && onSelect != null) onSelect(local.packageName) else onApp(local.packageName) },
+                            subtitle = local.versionName.ifBlank { local.packageName },
+                            onLongClick = onSelect?.let { select -> { select(local.packageName) } },
+                            trailing = {
+                                if (selecting) {
+                                    androidx.compose.material3.Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { onSelect?.invoke(local.packageName) },
+                                        colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = OrbitColors.Teal),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

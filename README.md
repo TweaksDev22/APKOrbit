@@ -128,6 +128,19 @@ Highlights:
 - **Data saving:** images are requested at their display size and fetched smaller on mobile
   data, with a 256 MB image cache.
 
+### Smart helpers
+- **First-run guide** after sign-in (theme, notifications, background, payments), and a
+  **"What's new"** sheet after each update.
+- **Offline mode:** the last saved lists and app pages are shown when there's no connection.
+- **Storage check** before a download starts, suggesting the biggest apps to remove.
+- **Review summary:** the words happy and unhappy reviewers repeat most.
+- **"Notify me when available"** for apps that aren't out yet or not available yet.
+- **Import** apps installed by other stores (Aurora, AppGallery, …) so APKOrbit looks after them.
+- **Uninstall several apps at once**, installed app info, and a shortcut to the app's Android
+  settings.
+- **Clear temporary files**, a **Quick Settings tile** for "Update all", and a
+  **two-pane layout** on tablets.
+
 ### Built-in maintenance
 - **Self-update:** APKOrbit checks this repository's releases and updates itself.
 - **Report a problem:** opens a GitHub issue with your app version and device details already

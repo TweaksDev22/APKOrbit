@@ -137,6 +137,18 @@ class LocalStore(context: Context) {
         ?.let { runCatching { json.decodeFromString(ListSerializer(AppCollection.serializer()), it) }.getOrNull() }
         .orEmpty()
 
+    // ---- "Notify me when available" (pre-registration watch) -------------------------------
+
+    private val _watched = MutableStateFlow(prefs.getStringSet(KEY_WATCHED, emptySet())!!.toSet())
+    /** Apps not out yet (or not available here) that the user wants to hear about. */
+    val watched: StateFlow<Set<String>> = _watched.asStateFlow()
+
+    fun toggleWatch(packageName: String) {
+        val next = if (packageName in _watched.value) _watched.value - packageName else _watched.value + packageName
+        _watched.value = next
+        prefs.edit { putStringSet(KEY_WATCHED, next) }
+    }
+
     // ---- Last known updates (widget) ------------------------------------------------------
 
     fun saveUpdates(updates: List<AppUpdate>) = prefs.edit {
@@ -160,6 +172,7 @@ class LocalStore(context: Context) {
         private const val KEY_HISTORY = "history"
         private const val KEY_UPDATES = "updates"
         private const val KEY_COLLECTIONS = "collections"
+        private const val KEY_WATCHED = "watched"
     }
 }
 

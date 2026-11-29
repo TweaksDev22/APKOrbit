@@ -106,6 +106,12 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         private set
     var trailer by mutableStateOf<String?>(null)
         private set
+    var reviewSummary by mutableStateOf<com.apkorbit.store.data.play.ReviewSummary.Summary?>(null)
+        private set
+    val watched = app.local.watched
+    fun toggleWatch() = app.local.toggleWatch(packageName)
+    val appInfo get() = app.installedApps.info(packageName)
+    val largestApps get() = app.installedApps.largest()
 
     init {
         refresh()
@@ -156,7 +162,11 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
             state = load { app.store.details(packageName) }
             beta = (state as? UiState.Ready)?.data?.beta
             if (state is UiState.Ready) {
-                launch { reviews = runCatching { app.store.reviews(packageName, com.apkorbit.store.data.play.ReviewFilter.ALL).reviews.take(3) }.getOrDefault(emptyList()) }
+                launch {
+                    val page = runCatching { app.store.reviews(packageName, com.apkorbit.store.data.play.ReviewFilter.ALL).reviews }.getOrDefault(emptyList())
+                    reviews = page.take(3)
+                    reviewSummary = com.apkorbit.store.data.play.ReviewSummary.of(page)
+                }
                 launch { related = runCatching { app.store.related(packageName) }.getOrDefault(emptyList()) }
                 launch { trailer = runCatching { app.store.trailer(packageName) }.getOrNull() }
             }
@@ -356,6 +366,11 @@ private fun Details(
             }
         }
 
+        // Installed app facts and Android's own settings for it
+        if (vm.installedVersion != null) {
+            vm.appInfo?.let { info -> InstalledInfoCard(info, vm.packageName) }
+        }
+
         // Beta program
         vm.beta?.let { beta ->
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
@@ -422,6 +437,7 @@ private fun Details(
             }
         }
         RatingBars(app.summary.rating, app.ratingCount, app.stars)
+        vm.reviewSummary?.let { ReviewSummaryCard(it) }
         vm.reviews.forEach { ReviewCard(it, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) }
 
         // Similar apps
@@ -516,13 +532,25 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
                     UninstallButton(vm, Modifier.weight(1f))
                     GlowButton(stringResource(R.string.details_open), onOpen, Modifier.weight(1f))
                 }
-                !app.installable -> Text(stringResource(R.string.details_unavailable), color = OrbitColors.TextDim)
+                !app.installable || app.versionCode <= 0L -> Column {
+                    Text(stringResource(R.string.details_unavailable), color = OrbitColors.TextDim)
+                    Spacer(Modifier.height(8.dp))
+                    // Not out yet / not here: get a notification when it can be installed.
+                    val watched by vm.watched.collectAsState()
+                    val on = vm.packageName in watched
+                    if (on) GhostButton(stringResource(R.string.watch_on), vm::toggleWatch, Modifier.fillMaxWidth())
+                    else GlowButton(stringResource(R.string.watch_action), vm::toggleWatch, Modifier.fillMaxWidth())
+                }
                 app.summary.isFree -> GlowButton(stringResource(R.string.details_install), { vm.install(app) }, Modifier.fillMaxWidth())
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Already bought on this account? Install works directly; otherwise Play answers "not purchased".
                     GhostButton(stringResource(R.string.details_install), { vm.install(app) }, Modifier.weight(1f))
                     GlowButton(stringResource(R.string.details_buy, app.summary.price), vm::buy, Modifier.weight(1f))
                 }
+            }
+            if (install is InstallState.Failed && install.noSpace) {
+                Spacer(Modifier.height(8.dp))
+                SpaceHelp(vm)
             }
             if (install is InstallState.Failed && install.needsAccount) {
                 Spacer(Modifier.height(8.dp))
@@ -595,5 +623,67 @@ private fun UninstallButton(vm: DetailsViewModel, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(stringResource(R.string.details_uninstall), style = MaterialTheme.typography.labelLarge, color = OrbitColors.Danger)
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ReviewSummaryCard(summary: com.apkorbit.store.data.play.ReviewSummary.Summary) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
+        Text(stringResource(R.string.summary_title, summary.basedOn), style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
+        if (summary.praised.isNotEmpty()) {
+            Text(stringResource(R.string.summary_praised), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Teal, modifier = Modifier.padding(top = 8.dp))
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                summary.praised.forEach { Chip("👍 $it") }
+            }
+        }
+        if (summary.complaints.isNotEmpty()) {
+            Text(stringResource(R.string.summary_complaints), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Danger, modifier = Modifier.padding(top = 10.dp))
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                summary.complaints.forEach { Chip("👎 $it") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstalledInfoCard(info: com.apkorbit.store.data.device.InstalledApps.AppInfo, packageName: String) {
+    val context = LocalContext.current
+    val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).glass(MaterialTheme.shapes.large).padding(vertical = 8.dp)) {
+        Text(stringResource(R.string.info_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        InfoLine(stringResource(R.string.info_size), formatBytes(info.apkBytes))
+        InfoLine(stringResource(R.string.info_installed), date.format(java.util.Date(info.installed)))
+        InfoLine(stringResource(R.string.info_updated), date.format(java.util.Date(info.updated)))
+        InfoLine(stringResource(R.string.info_installer), info.installer ?: "—")
+        InfoLine(stringResource(R.string.info_package), packageName)
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            GhostButton(stringResource(R.string.info_settings), {
+                runCatching {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+                }
+            }, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Not enough room: the biggest apps, each with a way to remove it. */
+@Composable
+private fun SpaceHelp(vm: DetailsViewModel) {
+    val context = LocalContext.current
+    val apps = remember { vm.largestApps }
+    Column(Modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium).padding(12.dp)) {
+        Text(stringResource(R.string.space_suggest), style = MaterialTheme.typography.titleMedium)
+        apps.forEach { (app, size) ->
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(formatBytes(size), style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
+                }
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DELETE, android.net.Uri.parse("package:${app.packageName}"))) }
+                }) { Text(stringResource(R.string.details_uninstall), color = OrbitColors.Danger) }
+            }
+        }
     }
 }

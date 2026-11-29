@@ -36,6 +36,8 @@ import okhttp3.OkHttpClient
  */
 class PlayStoreRepository(
     http: OkHttpClient,
+    /** Where the last good copy of lists and app pages is kept, for offline use. Null: memory only. */
+    private val diskCache: java.io.File? = null,
     private val accounts: AccountSource,
     private val locale: () -> Locale = { Locale.getDefault() },
     private val device: DeviceProfile = DeviceRegistry.default,
@@ -63,20 +65,58 @@ class PlayStoreRepository(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Any>>?) = size > 120
     }
 
+    private val _offline = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** True while answers come from the saved copy because the network failed. */
+    val offline: kotlinx.coroutines.flow.StateFlow<Boolean> = _offline
+
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T : Any> cached(key: String, ttlMinutes: Long = 10, load: suspend () -> T): T {
         val fullKey = "${locale().toLanguageTag()}|$key"
         synchronized(cache) {
             cache[fullKey]?.let { (time, value) -> if (System.currentTimeMillis() - time < ttlMinutes * 60_000) return value as T }
         }
-        return load().also { synchronized(cache) { cache[fullKey] = System.currentTimeMillis() to it } }
+        return load().also {
+            _offline.value = false
+            synchronized(cache) { cache[fullKey] = System.currentTimeMillis() to it }
+        }
     }
 
-    fun forget(packageName: String) = synchronized(cache) { cache.keys.removeAll { it.endsWith("|details:$packageName") } }
+    /**
+     * Like [cached], and also keeps the last good answer on disk: when the network is down the
+     * saved copy is shown instead of an error ([offline] turns true).
+     */
+    private suspend inline fun <reified T : Any> persisted(key: String, ttlMinutes: Long = 10, noinline load: suspend () -> T): T {
+        val file = diskCache?.let { java.io.File(it, (locale().toLanguageTag() + "_" + key).replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json") }
+        return try {
+            cached(key, ttlMinutes, load).also { value ->
+                if (file != null) withContext(Dispatchers.IO) {
+                    runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(kotlinx.serialization.serializer<T>(), value)) }
+                }
+            }
+        } catch (e: StoreError.Network) {
+            val saved = file?.takeIf { it.exists() }?.let { f ->
+                withContext(Dispatchers.IO) { runCatching { json.decodeFromString(kotlinx.serialization.serializer<T>(), f.readText()) }.getOrNull() }
+            } ?: throw e
+            _offline.value = true
+            saved
+        }
+    }
+
+    fun forget(packageName: String) = synchronized(cache) { cache.keys.removeAll { it.endsWith("|details_$packageName") } }
+
+    /** Bytes used by the saved offline copies. */
+    fun diskCacheSize(): Long = diskCache?.walkBottomUp()?.filter { it.isFile }?.sumOf { it.length() } ?: 0
+
+    fun clearCaches() {
+        synchronized(cache) { cache.clear() }
+        diskCache?.deleteRecursively()
+    }
 
     // ---- Discover & search (web lane, no account needed) -------------------------------
 
-    suspend fun home(type: ContentType = ContentType.APPLICATION): List<AppSection> = cached("home:$type") { homeUncached(type) }
+    suspend fun home(type: ContentType = ContentType.APPLICATION): List<AppSection> = persisted("home_$type") { homeUncached(type) }
 
     private suspend fun homeUncached(type: ContentType): List<AppSection> = call {
         web.streams.categoryStream(type).clusters
@@ -109,7 +149,7 @@ class PlayStoreRepository(
 
     // ---- Details, updates, delivery (device lane, works anonymously) ---------------------
 
-    suspend fun details(packageName: String): AppDetails = cached("details:$packageName", ttlMinutes = 5) {
+    suspend fun details(packageName: String): AppDetails = persisted("details_$packageName", ttlMinutes = 5) {
         call { PlayMapper.details(play.apps.details(packageName)) }
     }
 
@@ -236,7 +276,7 @@ class PlayStoreRepository(
 
     // ---- Charts, categories, related, developer (web lane unless noted) ---------------------
 
-    suspend fun chart(type: ContentType, kind: ChartKind): List<AppSummary> = cached("chart:$type:$kind") { chartUncached(type, kind) }
+    suspend fun chart(type: ContentType, kind: ChartKind): List<AppSummary> = persisted("chart_${type}_$kind") { chartUncached(type, kind) }
 
     private suspend fun chartUncached(type: ContentType, kind: ChartKind): List<AppSummary> = call {
         val chart = when (kind) {
@@ -248,7 +288,7 @@ class PlayStoreRepository(
         web.charts.cluster(type.value, chart).apps.map(PlayMapper::summary)
     }
 
-    suspend fun categories(type: ContentType): List<CategoryInfo> = cached("categories:$type", ttlMinutes = 60) { categoriesUncached(type) }
+    suspend fun categories(type: ContentType): List<CategoryInfo> = persisted("categories_$type", ttlMinutes = 60) { categoriesUncached(type) }
 
     private suspend fun categoriesUncached(type: ContentType): List<CategoryInfo> = call {
         web.categories.all(type).map { CategoryInfo(it.title, it.imageUrl, it.browseUrl) }
@@ -258,7 +298,7 @@ class PlayStoreRepository(
         web.categories.stream(browseUrl).clusters.map(PlayMapper::section).filter { it.apps.isNotEmpty() }
     }
 
-    suspend fun related(packageName: String): List<AppSection> = cached("related:$packageName") { relatedUncached(packageName) }
+    suspend fun related(packageName: String): List<AppSection> = persisted("related_$packageName") { relatedUncached(packageName) }
 
     private suspend fun relatedUncached(packageName: String): List<AppSection> = call {
         web.apps.relatedClusters(packageName).map(PlayMapper::section).filter { it.apps.isNotEmpty() }

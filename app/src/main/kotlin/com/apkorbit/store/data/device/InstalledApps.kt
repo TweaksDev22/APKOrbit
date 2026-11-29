@@ -112,10 +112,63 @@ class InstalledApps(private val context: Context) {
         }
     }.getOrNull()
 
+    /** Who installed [packageName] (package name), when Android says. */
+    fun installerOf(packageName: String): String? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pm.getInstallSourceInfo(packageName).let { it.initiatingPackageName ?: it.installingPackageName }
+        } else {
+            @Suppress("DEPRECATION") pm.getInstallerPackageName(packageName)
+        }
+    }.getOrNull()
+
+    /** Apps put there by another store (Aurora, Huawei AppGallery, …), grouped by that store's name. */
+    fun fromOtherStores(): Map<String, List<LocalApp>> = deviceApps()
+        .mapNotNull { app ->
+            val installer = installerOf(app.packageName) ?: return@mapNotNull null
+            if (installer == context.packageName || installer in SYSTEM_INSTALLERS || isStoreApp(app.packageName)) return@mapNotNull null
+            installer to app
+        }
+        .groupBy({ it.first }, { it.second })
+        .mapKeys { (installer, _) -> labelOf(installer) ?: installer }
+
+    /** Adds apps from other stores to APKOrbit's own list (they were already update-checked). */
+    fun adopt(packages: List<String>) = packages.forEach(::markStoreApp)
+
+    fun labelOf(packageName: String): String? = runCatching { pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString() }.getOrNull()
+
+    /** Size of the app's APKs on disk (its data is not included without a special permission). */
+    fun apkSize(packageName: String): Long = runCatching {
+        val info = pm.getApplicationInfo(packageName, 0)
+        (listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())).sumOf { java.io.File(it).length() }
+    }.getOrDefault(0)
+
+    data class AppInfo(val installed: Long, val updated: Long, val installer: String?, val apkBytes: Long, val versionName: String, val targetSdk: Int)
+
+    fun info(packageName: String): AppInfo? = runCatching {
+        val p = pm.getPackageInfo(packageName, 0)
+        AppInfo(
+            installed = p.firstInstallTime,
+            updated = p.lastUpdateTime,
+            installer = installerOf(packageName)?.let { labelOf(it) ?: it },
+            apkBytes = apkSize(packageName),
+            versionName = p.versionName.orEmpty(),
+            targetSdk = p.applicationInfo?.targetSdkVersion ?: 0,
+        )
+    }.getOrNull()
+
+    /** The biggest user apps, to suggest when space runs out. */
+    fun largest(limit: Int = 4): List<Pair<LocalApp, Long>> =
+        deviceApps().map { it to apkSize(it.packageName) }.sortedByDescending { it.second }.take(limit)
+
     fun launchIntent(packageName: String) = pm.getLaunchIntentForPackage(packageName)
 
     private companion object {
         const val KEY = "packages"
+        /** Installers that are the system itself, not a store. */
+        val SYSTEM_INSTALLERS = setOf(
+            "com.android.packageinstaller", "com.google.android.packageinstaller", "com.android.shell",
+            "android", "com.android.vending",
+        )
     }
 
     private fun installedPackages(): List<PackageInfo> =

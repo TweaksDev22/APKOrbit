@@ -27,6 +27,7 @@ sealed interface InstallState {
         val needsPurchase: Boolean = false,
         val needsAccount: Boolean = false,
         val signatureMismatch: Boolean = false,
+        val noSpace: Boolean = false,
     ) : InstallState
 }
 

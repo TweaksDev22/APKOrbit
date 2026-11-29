@@ -52,6 +52,15 @@ class SelfUpdate(private val context: Context, private val http: OkHttpClient) {
         (if (isNewer(release.version, currentVersion)) release else null).also { _available.value = it }
     }
 
+    /** Release notes of [version] (its GitHub release body), or null. */
+    suspend fun notesFor(version: String): String? = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("https://api.github.com/repos/$REPO/releases/tags/v$version")
+            .header("Accept", "application/vnd.github+json").build()
+        val body = http.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else null } ?: return@withContext null
+        Json.parseToJsonElement(body).jsonObject["body"]?.jsonPrimitive?.content
+            ?.lines()?.filterNot { it.contains("SHA-256") }?.joinToString("\n")?.trim()
+    }
+
     /** Downloads the release's APK, reporting progress 0..1, and returns the file. */
     suspend fun download(release: Release, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "self-update/APKOrbit-${release.version}.apk").apply { parentFile?.mkdirs() }

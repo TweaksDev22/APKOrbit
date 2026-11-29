@@ -207,6 +207,14 @@ class Notifier(appContext: Context) {
             )
     }
 
+    fun nowAvailable(packageName: String, label: String) = post(("avail" + packageName).hashCode()) {
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setContentTitle(context.getString(R.string.watch_available, label))
+            .setContentText(context.getString(R.string.watch_available_body))
+            .setAutoCancel(true)
+            .setContentIntent(open(packageName))
+    }
+
     fun priceDrop(packageName: String, label: String, now: String, before: String) = post(("price" + packageName).hashCode()) {
         themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
             .setSmallIcon(R.drawable.ic_notif_orbit)

@@ -67,6 +67,21 @@ class InstalledAppsTest {
     }
 
     @Test
+    fun appsFromOtherStoresCanBeAdopted() {
+        install("com.aurora.store")
+        install("org.example.music")
+        install("org.example.mine")
+        pm.setInstallSourceInfo("org.example.music", "com.aurora.store", "com.aurora.store")
+        pm.setInstallSourceInfo("org.example.mine", "com.android.packageinstaller", "com.android.packageinstaller")
+        val apps = InstalledApps(context)
+        val others = apps.fromOtherStores()
+        assertEquals(listOf("org.example.music"), others.values.flatten().map { it.packageName })
+        apps.adopt(listOf("org.example.music"))
+        assertTrue(apps.fromOtherStores().isEmpty())
+        assertTrue("org.example.music" in apps.storeApps().map { it.packageName })
+    }
+
+    @Test
     fun storeAppsAreTheOnesApkOrbitInstalled() {
         install("org.example.notes")
         install("org.example.maps")

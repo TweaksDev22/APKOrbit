@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.BugReport
 import kotlinx.coroutines.launch
@@ -188,6 +190,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     smallest = it; g.settings.smallestFirst = it
                 }
                 BackgroundRow()
+                CacheRow()
             }
 
             // ---- Notifications & feel
@@ -281,6 +284,53 @@ private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
 }
 
 private enum class Sheet { THEME, LANGUAGE }
+
+/** Temporary files (images, offline copies, leftovers) with their size and a button to clear them. */
+@Composable
+private fun CacheRow() {
+    val g = graph
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var size by remember { mutableStateOf<Long?>(null) }
+    var freed by remember { mutableStateOf<Long?>(null) }
+    fun measure() = scope.launch {
+        size = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() } + g.store.diskCacheSize()
+        }
+    }
+    LaunchedEffect(Unit) { measure() }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(OrbitColors.Stroke))
+    Row(
+        Modifier.fillMaxWidth().clickable {
+            scope.launch {
+                val before = size ?: 0
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val busy = g.installs.queue.value.isNotEmpty()
+                    context.cacheDir.listFiles()?.forEach { f ->
+                        // Keep running downloads.
+                        if (!(busy && f.name == "downloads")) f.deleteRecursively()
+                    }
+                    g.store.clearCaches()
+                }
+                coil3.SingletonImageLoader.get(context).let { it.memoryCache?.clear(); it.diskCache?.clear() }
+                measure().join()
+                freed = (before - (size ?: 0)).coerceAtLeast(0)
+            }
+        }.padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.CleaningServices, null, tint = OrbitColors.Teal)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.cache_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                freed?.let { stringResource(R.string.cache_freed, com.apkorbit.store.ui.components.formatBytes(it)) }
+                    ?: stringResource(R.string.cache_body, size?.let { com.apkorbit.store.ui.components.formatBytes(it) } ?: "…"),
+                style = MaterialTheme.typography.bodyMedium, color = if (freed != null) OrbitColors.Teal else OrbitColors.TextDim,
+            )
+        }
+    }
+}
 
 /** APKOrbit's own updates (from GitHub releases) and a "report a problem" link. */
 @Composable
@@ -491,6 +541,10 @@ fun GlassSheet(onDismiss: () -> Unit, title: String, content: @Composable () -> 
         }
     }
 }
+
+/** The theme picker, for the first-run guide. */
+@Composable
+fun ThemePickerPublic(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) = ThemePicker(selected, onSelect)
 
 @Composable
 private fun ThemePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {

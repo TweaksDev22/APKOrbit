@@ -172,6 +172,11 @@ class InstallManager(
             val apks = files.filter { it.kind == DownloadFile.Kind.BASE || it.kind == DownloadFile.Kind.SPLIT }
             val delta = base != null && apks.any { it.patch != null }
 
+            // Room for the download plus the installed copy Android makes (about twice the APKs).
+            val need = apks.sumOf { it.size } * 2 + 100L * 1024 * 1024
+            val free = context.filesDir.usableSpace
+            if (free in 1 until need) throw NoSpace(need, free)
+
             var lastTime = System.nanoTime()
             var lastBytes = 0L
             var speed = 0.0
@@ -222,6 +227,9 @@ class InstallManager(
             }
         } catch (e: PauseSignal) {
             throw e
+        } catch (e: NoSpace) {
+            set(pkg, InstallState.Failed(e.message.orEmpty(), noSpace = true))
+            notifier.failed(pkg, r.label, e.message.orEmpty())
         } catch (e: SignatureMismatch) {
             downloader.clear(pkg)
             set(pkg, InstallState.Failed(e.message.orEmpty(), signatureMismatch = true))
@@ -347,6 +355,13 @@ class InstallManager(
 
     private class PauseSignal : CancellationException("paused")
     private class SignatureMismatch(message: String) : Exception(message)
+    private inner class NoSpace(need: Long, free: Long) : Exception(
+        context.getString(
+            com.apkorbit.store.R.string.space_needed,
+            android.text.format.Formatter.formatShortFileSize(context, need),
+            android.text.format.Formatter.formatShortFileSize(context, free),
+        ),
+    )
     private class Declined : Exception("declined")
 
     private companion object {

@@ -4,6 +4,7 @@ package com.apkorbit.store.data.play
  * UI-facing models. Screens never see gplayapi types directly, so a library upgrade only
  * touches [PlayMapper].
  */
+@kotlinx.serialization.Serializable
 data class AppSummary(
     val packageName: String,
     val name: String,
@@ -14,6 +15,7 @@ data class AppSummary(
     val price: String,
 )
 
+@kotlinx.serialization.Serializable
 data class AppDetails(
     val summary: AppSummary,
     val versionName: String,
@@ -40,10 +42,12 @@ data class AppDetails(
     /** Count of 5,4,3,2,1-star ratings, in that order. */
     val stars: List<Long> = emptyList(),
 ) {
+    @kotlinx.serialization.Serializable
     data class Beta(val subscribed: Boolean, val email: String)
 }
 
 /** Google Play's "Data safety" section for an app. */
+@kotlinx.serialization.Serializable
 data class PrivacyReport(
     val collected: List<PrivacySection>,
     val shared: List<PrivacySection>,
@@ -51,8 +55,10 @@ data class PrivacyReport(
     val privacyUrl: String,
 )
 
+@kotlinx.serialization.Serializable
 data class PrivacySection(val title: String, val items: List<String>)
 
+@kotlinx.serialization.Serializable
 data class AppSection(
     val id: String,
     val title: String,
@@ -119,6 +125,7 @@ sealed class StoreError(message: String, cause: Throwable? = null) : Exception(m
     class Other(cause: Throwable) : StoreError(cause.message ?: cause.toString(), cause)
 }
 
+@kotlinx.serialization.Serializable
 data class UserReview(
     val id: String,
     val author: String,
@@ -138,6 +145,7 @@ enum class ReviewFilter { ALL, NEWEST, POSITIVE, CRITICAL }
 /** Google Play's top charts. */
 enum class ChartKind { TOP_FREE, TOP_PAID, TOP_GROSSING, TRENDING }
 
+@kotlinx.serialization.Serializable
 data class CategoryInfo(val title: String, val imageUrl: String, val browseUrl: String)
 
 data class DeveloperPage(

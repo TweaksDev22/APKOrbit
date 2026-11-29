@@ -31,6 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +66,9 @@ import com.apkorbit.store.ui.theme.OrbitColors
 import com.apkorbit.store.ui.theme.glass
 import kotlinx.coroutines.flow.Flow
 
+/** Share of a wide screen given to the list; the app's page takes the rest. */
+private const val LIST_FRACTION = 0.42f
+
 object Routes {
     /** First screen, and where the app returns whenever no account is active. */
     const val SIGN_IN = "sign_in"
@@ -90,6 +95,7 @@ object Routes {
     const val DEVELOPER = "developer/{id}?name={name}"
     const val HISTORY = "history"
     const val SETTINGS = "settings"
+    const val WELCOME = "welcome"
     fun reviews(pkg: String) = "reviews/$pkg"
     fun category(url: String, title: String) = "category?url=${android.net.Uri.encode(url)}&title=${android.net.Uri.encode(title)}"
     fun developer(id: String, name: String) = "developer/${android.net.Uri.encode(id)}?name=${android.net.Uri.encode(name)}"
@@ -113,6 +119,11 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val active by g.accounts.active.collectAsState()
+
+    // Tablets and unfolded phones: the list on one side, the app's page on the other.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+    var paneApp by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val openApp: (String) -> Unit = { pkg -> if (wide) paneApp = pkg else nav.navigate(Routes.details(pkg)) }
 
     // Ask once for notifications (Android 13+), after the user is signed in.
     val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -153,7 +164,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
         NavHost(
             nav,
             startDestination = start,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (wide) Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(LIST_FRACTION) else Modifier.fillMaxSize(),
             // Screens drift in slightly enlarged and settle, like coming into orbit.
             enterTransition = { fadeIn(androidx.compose.animation.core.tween(280)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280), initialScale = 0.94f) },
             exitTransition = { fadeOut(androidx.compose.animation.core.tween(180)) },
@@ -161,22 +172,28 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             popExitTransition = { fadeOut(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(200), targetScale = 0.94f) },
         ) {
             composable(Routes.SIGN_IN) {
-                SignInScreen(onDone = { nav.navigate(Routes.DISCOVER) { popUpTo(0) { inclusive = true } } })
+                SignInScreen(onDone = {
+                    // First time: a short guide before the store.
+                    nav.navigate(if (g.settings.onboardingDone) Routes.DISCOVER else Routes.WELCOME) { popUpTo(0) { inclusive = true } }
+                })
+            }
+            composable(Routes.WELCOME) {
+                com.apkorbit.store.ui.screens.WelcomeScreen(onDone = { nav.navigate(Routes.DISCOVER) { popUpTo(0) { inclusive = true } } })
             }
             composable(Routes.ADD_ACCOUNT) {
                 SignInScreen(onDone = { nav.popBackStack() }, onCancel = { nav.popBackStack() })
             }
             composable(Routes.DISCOVER) {
                 DiscoverScreen(
-                    onApp = { nav.navigate(Routes.details(it)) },
+                    onApp = openApp,
                     contentPadding = barSpace,
                     onCategory = { url, title -> nav.navigate(Routes.category(url, title)) },
                 )
             }
-            composable(Routes.SEARCH) { SearchScreen(onApp = { nav.navigate(Routes.details(it)) }, contentPadding = barSpace) }
+            composable(Routes.SEARCH) { SearchScreen(onApp = openApp, contentPadding = barSpace) }
             composable(Routes.MY_APPS) {
                 MyAppsScreen(
-                    onApp = { nav.navigate(Routes.details(it)) },
+                    onApp = openApp,
                     onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) },
                     contentPadding = barSpace,
                     onDownloads = { nav.navigate(Routes.DOWNLOADS) },
@@ -196,7 +213,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
                     packageName = e.arguments?.getString("pkg").orEmpty(),
                     onBack = { nav.popBackStack() },
                     onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) },
-                    onApp = { nav.navigate(Routes.details(it)) },
+                    onApp = openApp,
                     onDeveloper = { id, name -> nav.navigate(Routes.developer(id, name)) },
                     onReviews = { nav.navigate(Routes.reviews(it)) },
                 )
@@ -213,7 +230,7 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             ) { e ->
                 com.apkorbit.store.ui.screens.CategoryScreen(
                     e.arguments?.getString("url").orEmpty(), e.arguments?.getString("title").orEmpty(),
-                    onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
+                    onApp = openApp, onBack = { nav.popBackStack() },
                 )
             }
             composable(
@@ -225,26 +242,60 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             ) { e ->
                 com.apkorbit.store.ui.screens.DeveloperScreen(
                     e.arguments?.getString("id").orEmpty(), e.arguments?.getString("name").orEmpty(),
-                    onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
+                    onApp = openApp, onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.DOWNLOADS) {
-                com.apkorbit.store.ui.screens.DownloadsScreen(onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() })
+                com.apkorbit.store.ui.screens.DownloadsScreen(onApp = openApp, onBack = { nav.popBackStack() })
             }
             composable(Routes.COLLECTIONS) {
                 com.apkorbit.store.ui.screens.CollectionsScreen(onOpen = { nav.navigate(Routes.collection(it)) }, onBack = { nav.popBackStack() })
             }
             composable(Routes.COLLECTION, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 com.apkorbit.store.ui.screens.CollectionScreen(
-                    e.arguments?.getString("id").orEmpty(), onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() },
+                    e.arguments?.getString("id").orEmpty(), onApp = openApp, onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.SETTINGS) {
                 com.apkorbit.store.ui.screens.SettingsScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.HISTORY) {
-                com.apkorbit.store.ui.screens.HistoryScreen(onApp = { nav.navigate(Routes.details(it)) }, onBack = { nav.popBackStack() })
+                com.apkorbit.store.ui.screens.HistoryScreen(onApp = openApp, onBack = { nav.popBackStack() })
             }
+        }
+
+        // The app pane on wide screens.
+        if (wide) {
+            Box(
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(1f - LIST_FRACTION)
+                    .padding(8.dp).glass(MaterialTheme.shapes.large),
+            ) {
+                val pkg = paneApp
+                if (pkg == null) {
+                    com.apkorbit.store.ui.components.Message(stringResource(R.string.pane_empty))
+                } else {
+                    androidx.compose.runtime.key(pkg) {
+                        DetailsScreen(
+                            packageName = pkg,
+                            onBack = { paneApp = null },
+                            onSignIn = { nav.navigate(Routes.ADD_ACCOUNT) },
+                            onApp = openApp,
+                            onDeveloper = { id, name -> nav.navigate(Routes.developer(id, name)) },
+                            onReviews = { nav.navigate(Routes.reviews(it)) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Offline: showing the last saved copy.
+        val offline by g.store.offline.collectAsState()
+        AnimatedVisibility(offline, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp)) {
+            Text(
+                stringResource(R.string.offline_banner),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.glass(CircleShape, strong = true).padding(horizontal = 14.dp, vertical = 6.dp),
+            )
         }
 
         // Opening animation, once per launch (not on rotation or language change).
@@ -257,9 +308,20 @@ fun OrbitNavHost(deepLinks: Flow<String>) {
             visible = !splash && tabs.any { it.route == route },
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(LIST_FRACTION) else Modifier.align(Alignment.BottomCenter),
         ) {
             PillBar(current = route, nav = nav)
+        }
+
+        // "What's new" once after APKOrbit updated (not on a first install: the guide covers it).
+        var whatsNew by remember {
+            androidx.compose.runtime.mutableStateOf(g.settings.onboardingDone && g.settings.lastSeenVersion != g.selfUpdate.currentVersion)
+        }
+        if (whatsNew && !splash && active != null) {
+            com.apkorbit.store.ui.screens.WhatsNewSheet(onDismiss = {
+                g.settings.lastSeenVersion = g.selfUpdate.currentVersion
+                whatsNew = false
+            })
         }
     }
 }
