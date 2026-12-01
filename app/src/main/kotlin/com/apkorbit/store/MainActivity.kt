@@ -10,7 +10,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.apkorbit.store.ui.LocalGraph
 import com.apkorbit.store.ui.OrbitNavHost
 import com.apkorbit.store.ui.theme.OrbitTheme
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.receiveAsFlow
 
 class MainActivity : ComponentActivity() {
@@ -21,11 +24,18 @@ class MainActivity : ComponentActivity() {
 
     private val deepLinks = Channel<String>(Channel.BUFFERED)
 
+    /** A foldable's vertical hinge while the phone is unfolded (book posture), else null. */
+    private val hinge = androidx.compose.runtime.mutableStateOf<com.apkorbit.store.ui.Hinge?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val graph = (application as OrbitApp).graph
         handle(intent)
+        // Hide other apps' overlays while APKOrbit is on screen (anti-tapjacking, Android 12+).
+        // Some systems (containers, custom ROMs) refuse the permission: never let that stop the app.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) runCatching { window.setHideOverlayWindows(true) }
         enableEdgeToEdge()
+        trackFolds()
         setContent {
             // Status bar icons dark on the light theme, light on the dark ones.
             val light = com.apkorbit.store.ui.theme.ThemeState.palette.isLight
@@ -38,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             CompositionLocalProvider(LocalGraph provides graph) {
-                OrbitTheme { OrbitNavHost(deepLinks.receiveAsFlow()) }
+                OrbitTheme { OrbitNavHost(deepLinks.receiveAsFlow(), hinge.value) }
             }
         }
     }
@@ -59,6 +69,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
+    }
+
+    private fun trackFolds() {
+        val tracker = runCatching { androidx.window.layout.WindowInfoTracker.getOrCreate(this) }.getOrNull() ?: return
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                tracker.windowLayoutInfo(this@MainActivity).collect { info ->
+                    val fold = info.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull {
+                        it.isSeparating && it.orientation == androidx.window.layout.FoldingFeature.Orientation.VERTICAL
+                    }
+                    hinge.value = fold?.bounds?.let { com.apkorbit.store.ui.Hinge(it.left, it.right) }
+                }
+            }
+        }
     }
 
     private fun handle(intent: Intent?) {

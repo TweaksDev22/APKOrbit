@@ -223,18 +223,12 @@
     <string name="settings_section_notifications">Notificaciones y respuesta</string>
     <string name="settings_smallest_first">Primero las más pequeñas</string>
     <string name="settings_smallest_first_body">\"Actualizar todo\" empieza por las pequeñas</string>
-    <string name="settings_group">Una notificación para descargas</string>
-    <string name="settings_group_body">Varias descargas en una sola notificación</string>
     <string name="settings_sound">Sonido al terminar la instalación</string>
     <string name="settings_sound_body">El breve tono de APKOrbit</string>
     <string name="settings_haptics">Vibración ligera</string>
     <string name="settings_haptics_body">Al tocar y al terminar una instalación</string>
     <string name="notif_group_title">%1$d descargas en curso</string>
     <string name="settings_section_store">Tienda</string>
-    <string name="country_title">País de la tienda</string>
-    <string name="country_auto">Automático (%1$s)</string>
-    <string name="country_search">Buscar un país</string>
-    <string name="country_note">Cambia las listas y apps mostradas para ese país. Las descargas y compras siguen ligadas al país de tu cuenta de Google, así que algunas apps podrían no descargarse.</string>
     <string name="details_uninstall">Desinstalar</string>
     <string name="backup_saving">Guardando copia…</string>
     <string name="backup_preparing_share">Preparando el archivo…</string>
@@ -296,4 +290,7 @@
     <string name="follow_new_app_body">%1$s acaba de salir. Toca para verla.</string>
     <string name="settings_icon_badge">Número en el icono</string>
     <string name="settings_icon_badge_body">Muestra cuántas actualizaciones hay pendientes en el icono de APKOrbit</string>
+    <string name="self_update_bad_hash">La actualización descargada no coincide con la versión oficial (huella distinta). Se eliminó, inténtalo más tarde.</string>
+    <string name="self_update_bad_signer">La actualización descargada no está firmada por el desarrollador de APKOrbit. Se eliminó sin instalarse.</string>
+    <string name="security_obscured">Otra app se muestra sobre la pantalla, así que este toque se bloqueó por seguridad. Ciérrala e inténtalo de nuevo.</string>
 </resources>

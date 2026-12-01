@@ -240,18 +240,12 @@
     <string name="settings_section_notifications">الإشعارات والتفاعل</string>
     <string name="settings_smallest_first">الأصغر أولاً</string>
     <string name="settings_smallest_first_body">\"تحديث الكل\" يبدأ بالتحديثات الصغيرة لتنتهي بسرعة</string>
-    <string name="settings_group">إشعار واحد للتنزيلات</string>
-    <string name="settings_group_body">عدة تنزيلات تُجمع في إشعار واحد قابل للتوسيع</string>
     <string name="settings_sound">صوت عند انتهاء التثبيت</string>
     <string name="settings_sound_body">نغمة APKOrbit القصيرة</string>
     <string name="settings_haptics">اهتزاز خفيف</string>
     <string name="settings_haptics_body">عند لمس الأزرار وعند انتهاء التثبيت</string>
     <string name="notif_group_title">%1$d تنزيلات جارية</string>
     <string name="settings_section_store">المتجر</string>
-    <string name="country_title">بلد المتجر</string>
-    <string name="country_auto">تلقائي (%1$s)</string>
-    <string name="country_search">ابحث عن دولة</string>
-    <string name="country_note">يغيّر القوائم والتطبيقات المعروضة حسب البلد. التنزيل والشراء يبقيان مرتبطين ببلد حسابك في Google، فبعض التطبيقات قد لا تتوفر للتنزيل.</string>
     <string name="details_uninstall">إزالة</string>
     <string name="backup_saving">جارٍ حفظ النسخة الاحتياطية…</string>
     <string name="backup_preparing_share">جارٍ تجهيز الملف للمشاركة…</string>
@@ -313,4 +307,7 @@
     <string name="follow_new_app_body">نزل %1$s للتو. اضغط لتشوفه.</string>
     <string name="settings_icon_badge">العدد على أيقونة التطبيق</string>
     <string name="settings_icon_badge_body">يعرض عدد التحديثات المنتظرة على أيقونة APKOrbit</string>
+    <string name="self_update_bad_hash">التحديث اللي نزل ما يطابق الإصدار الرسمي (البصمة مختلفة). انحذف، جرّب بعدين.</string>
+    <string name="self_update_bad_signer">التحديث اللي نزل مو موقّع من مطوّر APKOrbit. انحذف وما تثبّت.</string>
+    <string name="security_obscured">فيه تطبيق ثاني يرسم فوق الشاشة، فانمنعت الضغطة لحمايتك. سكّر التطبيق وجرّب مرة ثانية.</string>
 </resources>

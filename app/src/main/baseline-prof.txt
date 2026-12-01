@@ -1,0 +1,11 @@
+# APKOrbit baseline profile: code compiled ahead of time on install (via profileinstaller),
+# so start-up and the first scrolls don't wait for the JIT. Library profiles (Compose, Coil,
+# OkHttp) are merged in automatically.
+HSPLcom/apkorbit/store/OrbitApp;->**(**)**
+HSPLcom/apkorbit/store/AppGraph;->**(**)**
+HSPLcom/apkorbit/store/MainActivity;->**(**)**
+HSPLcom/apkorbit/store/ui/**;->**(**)**
+HSPLcom/apkorbit/store/data/**;->**(**)**
+HSPLcom/apkorbit/store/system/**;->**(**)**
+Lcom/apkorbit/store/ui/**;
+Lcom/apkorbit/store/data/**;

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.apkorbit.store.data.play.AccountSource
 import com.apkorbit.store.data.play.StoredAccount
+import com.apkorbit.store.security.SecretBox
 import com.aurora.gplayapi.session.AuthenticatedSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,14 +58,26 @@ class AccountStore(context: Context) : AccountSource {
         snapshot = next
         _accounts.value = next.accounts
         _active.value = next.resolveActive()
-        prefs.edit { putString(KEY_DATA, json.encodeToString(Snapshot.serializer(), next)) }
+        persist(next)
+    }
+
+    /** Sessions are sealed with a Keystore key; plain only where the device has no Keystore. */
+    private fun persist(s: Snapshot) {
+        val plain = json.encodeToString(Snapshot.serializer(), s)
+        prefs.edit { putString(KEY_DATA, SecretBox.seal(plain) ?: plain) }
     }
 
     private fun Snapshot.resolveActive(): StoredAccount? = accounts.firstOrNull { it.email == active }
 
-    private fun load(): Snapshot = prefs.getString(KEY_DATA, null)
-        ?.let { runCatching { json.decodeFromString(Snapshot.serializer(), it) }.getOrNull() }
-        ?: Snapshot()
+    private fun load(): Snapshot {
+        val stored = prefs.getString(KEY_DATA, null) ?: return Snapshot()
+        // A sealed copy that cannot be opened (key lost) means signing in again, never a crash.
+        val plain = if (SecretBox.isSealed(stored)) SecretBox.open(stored) ?: return Snapshot() else stored
+        val snapshot = runCatching { json.decodeFromString(Snapshot.serializer(), plain) }.getOrNull() ?: return Snapshot()
+        // Seal what older versions kept in plain text.
+        if (!SecretBox.isSealed(stored)) persist(snapshot)
+        return snapshot
+    }
 
     private companion object {
         const val KEY_DATA = "data"

@@ -47,6 +47,7 @@ import com.apkorbit.store.data.play.CategoryInfo
 import com.apkorbit.store.data.play.ChartKind
 import com.apkorbit.store.ui.UiState
 import com.apkorbit.store.ui.components.AppRow
+import com.apkorbit.store.ui.components.adaptiveItems
 import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.Loading
 import com.apkorbit.store.ui.components.SectionRow
@@ -169,6 +170,10 @@ fun DiscoverScreen(
         DiscoverMode.CATEGORIES to R.string.discover_categories,
     )
     val following by g.local.following.collectAsState()
+    // Wider panes (tablets, unfolded phones) fit more categories and two app rows side by side.
+    val layout = com.apkorbit.store.ui.LocalOrbitLayout.current
+    val categoryCols = layout.columns(minItemDp = 170, min = 2, max = 5)
+    val rowCols = com.apkorbit.store.ui.components.appRowColumns()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         item {
             Text(
@@ -208,17 +213,17 @@ fun DiscoverScreen(
             DiscoverMode.CATEGORIES -> when (val s = vm.categories) {
                 UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
                 is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
-                is UiState.Ready -> items(s.data.chunked(2)) { pair ->
+                is UiState.Ready -> items(s.data.chunked(categoryCols)) { row ->
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onCategory(c.browseUrl, c.title) } }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        row.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onCategory(c.browseUrl, c.title) } }
+                        repeat(categoryCols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
             else -> when (val s = vm.chart) {
                 UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
                 is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
-                is UiState.Ready -> itemsIndexed(s.data, key = { _, a -> a.packageName }) { i, app ->
+                is UiState.Ready -> adaptiveItems(s.data, rowCols, key = { it.packageName }) { i, app ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
                         Text(
                             "${i + 1}",

@@ -63,11 +63,6 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SMALLEST_FIRST, true)
         set(value) = prefs.edit { putBoolean(KEY_SMALLEST_FIRST, value) }
 
-    /** Several downloads share one expandable notification instead of one each. */
-    var groupNotifications: Boolean
-        get() = prefs.getBoolean(KEY_GROUP, true)
-        set(value) = prefs.edit { putBoolean(KEY_GROUP, value) }
-
     /** The number of waiting updates on the launcher icon. */
     var iconBadge: Boolean
         get() = prefs.getBoolean(KEY_ICON_BADGE, true)
@@ -118,11 +113,6 @@ class AppSettings(context: Context) {
      */
     fun playLocale(): Locale = Locale(language.tag, deviceCountry())
 
-    /** The store's country chosen in Settings (ISO code), or null to follow the device. */
-    var storeCountry: String?
-        get() = prefs.getString(KEY_COUNTRY, null)
-        set(value) = prefs.edit(commit = true) { if (value == null) remove(KEY_COUNTRY) else putString(KEY_COUNTRY, value) }
-
     fun deviceCountryCode(): String = deviceCountry()
 
     private fun deviceCountry(): String {
@@ -141,9 +131,7 @@ class AppSettings(context: Context) {
         private const val KEY_AUTO_UPDATE = "auto_update"
         private const val KEY_ONBOARDING = "onboarding_done"
         private const val KEY_SEEN_VERSION = "seen_version"
-        private const val KEY_COUNTRY = "store_country"
         private const val KEY_SMALLEST_FIRST = "smallest_first"
-        private const val KEY_GROUP = "group_notifications"
         private const val KEY_SOUND = "install_sound"
         private const val KEY_ICON_BADGE = "icon_badge"
         private const val KEY_HAPTICS = "haptics"

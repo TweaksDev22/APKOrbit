@@ -54,6 +54,7 @@ import com.apkorbit.store.data.play.AppSummary
 import com.apkorbit.store.data.play.SearchCursor
 import com.apkorbit.store.ui.UiState
 import com.apkorbit.store.ui.components.AppRow
+import com.apkorbit.store.ui.components.adaptiveItems
 import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.Loading
 import com.apkorbit.store.ui.components.Message
@@ -211,8 +212,9 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
             is UiState.Ready -> if (r.data.isEmpty()) {
                 Message(stringResource(R.string.search_empty, vm.query))
             } else {
+                val cols = com.apkorbit.store.ui.components.appRowColumns()
                 LazyColumn(contentPadding = bottom) {
-                    items(r.data, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
+                    adaptiveItems(r.data, cols, key = { it.packageName }) { _, app -> AppRow(app, onClick = { onApp(app.packageName) }) }
                     if (vm.hasMore) item {
                         Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                             if (vm.loadingMore) Loading(Modifier) else TextButton(onClick = vm::loadMore) {

@@ -49,6 +49,7 @@ import com.apkorbit.store.R
 import com.apkorbit.store.data.play.AppSection
 import com.apkorbit.store.data.play.AppSummary
 import com.apkorbit.store.data.play.StoreError
+import com.apkorbit.store.security.rejectObscuredTouches
 import com.apkorbit.store.ui.theme.OrbitColors
 import com.apkorbit.store.ui.theme.glass
 import com.apkorbit.store.ui.theme.Glass
@@ -59,9 +60,11 @@ import java.util.Locale
  * A tap that the content answers physically: it sinks a little while pressed and springs back,
  * with the usual ripple. Used on cards, rows and buttons for a lively, responsive feel.
  */
-fun Modifier.bouncyClick(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+fun Modifier.bouncyClick(enabled: Boolean = true, onPress: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
     val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    // A press (finger down and still, not a scroll) is a strong hint a tap follows.
+    if (onPress != null) androidx.compose.runtime.LaunchedEffect(pressed) { if (pressed) onPress() }
     val scale by androidx.compose.animation.core.animateFloatAsState(
         if (pressed) 0.95f else 1f,
         androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 600f),
@@ -126,11 +129,12 @@ fun PriceLabel(app: AppSummary) {
 /** Tall card used in horizontal home sections. */
 @Composable
 fun AppTile(app: AppSummary, onClick: () -> Unit) {
+    val g = com.apkorbit.store.ui.graph
     Column(
         Modifier
             .width(104.dp)
             .clip(MaterialTheme.shapes.medium)
-            .bouncyClick(onClick = onClick)
+            .bouncyClick(onPress = { g.store.prefetch(app.packageName) }, onClick = onClick)
             .padding(6.dp),
     ) {
         AppIcon(app.iconUrl, 92.dp)
@@ -154,6 +158,7 @@ fun AppRow(
     onLongClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = { PriceLabel(app) },
 ) {
+    val g = com.apkorbit.store.ui.graph
     Row(
         Modifier
             .fillMaxWidth()
@@ -163,7 +168,7 @@ fun AppRow(
                     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
                     Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 } else {
-                    Modifier.bouncyClick(onClick = onClick)
+                    Modifier.bouncyClick(onPress = { g.store.prefetch(app.packageName) }, onClick = onClick)
                 },
             )
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -202,6 +207,7 @@ fun GlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier
             .clip(CircleShape)
             .background(if (enabled) OrbitColors.Accent else androidx.compose.ui.graphics.SolidColor(OrbitColors.Stroke))
+            .rejectObscuredTouches()
             .bouncyClick(enabled = enabled, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
@@ -215,6 +221,7 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier
             .glass(CircleShape)
+            .rejectObscuredTouches()
             .bouncyClick(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
@@ -297,3 +304,33 @@ fun formatDuration(seconds: Long): String {
     val text = if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%d:%02d", m, s)
     return "\u2066$text\u2069"
 }
+
+
+/**
+ * List items laid out in [columns] side by side (two on tablets and unfolded phones, one on
+ * phones) inside a LazyColumn, so wide screens don't show stretched single rows.
+ */
+fun <T> androidx.compose.foundation.lazy.LazyListScope.adaptiveItems(
+    items: List<T>,
+    columns: Int,
+    key: (T) -> Any,
+    content: @Composable (index: Int, item: T) -> Unit,
+) {
+    if (columns <= 1) {
+        items(items.size, key = { key(items[it]) }) { i -> content(i, items[i]) }
+        return
+    }
+    val rows = (items.size + columns - 1) / columns
+    items(rows, key = { r -> key(items[r * columns]) }) { r ->
+        Row(Modifier.fillMaxWidth()) {
+            for (c in 0 until columns) {
+                val i = r * columns + c
+                Box(Modifier.weight(1f)) { if (i < items.size) content(i, items[i]) }
+            }
+        }
+    }
+}
+
+/** Columns for app rows in the current pane: two once the pane is wide enough. */
+@Composable
+fun appRowColumns(): Int = com.apkorbit.store.ui.LocalOrbitLayout.current.columns(minItemDp = 340, max = 3)

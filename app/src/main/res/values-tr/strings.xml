@@ -223,18 +223,12 @@
     <string name="settings_section_notifications">Bildirimler ve his</string>
     <string name="settings_smallest_first">Önce en küçükler</string>
     <string name="settings_smallest_first_body">\"Tümünü güncelle\" küçük güncellemelerle başlar</string>
-    <string name="settings_group">İndirmeler için tek bildirim</string>
-    <string name="settings_group_body">Birden fazla indirme tek bildirimde toplanır</string>
     <string name="settings_sound">Yükleme bitince ses</string>
     <string name="settings_sound_body">APKOrbit\'in kısa zil sesi</string>
     <string name="settings_haptics">Hafif titreşim</string>
     <string name="settings_haptics_body">Dokunuşlarda ve yükleme bitince</string>
     <string name="notif_group_title">%1$d indirme sürüyor</string>
     <string name="settings_section_store">Mağaza</string>
-    <string name="country_title">Mağaza ülkesi</string>
-    <string name="country_auto">Otomatik (%1$s)</string>
-    <string name="country_search">Ülke ara</string>
-    <string name="country_note">Listeleri ve uygulamaları o ülkeye göre değiştirir. İndirme ve satın almalar Google hesabınızın ülkesine bağlı kalır; bazı uygulamalar inmeyebilir.</string>
     <string name="details_uninstall">Kaldır</string>
     <string name="backup_saving">Yedek kaydediliyor…</string>
     <string name="backup_preparing_share">Paylaşım için hazırlanıyor…</string>
@@ -296,4 +290,7 @@
     <string name="follow_new_app_body">%1$s çıktı. Görmek için dokunun.</string>
     <string name="settings_icon_badge">Simgede sayı</string>
     <string name="settings_icon_badge_body">Bekleyen güncelleme sayısını APKOrbit simgesinde gösterir</string>
+    <string name="self_update_bad_hash">İndirilen güncelleme resmi sürümle eşleşmiyor (özet farklı). Silindi, daha sonra tekrar deneyin.</string>
+    <string name="self_update_bad_signer">İndirilen güncelleme APKOrbit geliştiricisi tarafından imzalanmamış. Silindi ve yüklenmedi.</string>
+    <string name="security_obscured">Başka bir uygulama ekranın üzerinde çiziyor, bu dokunuş güvenliğiniz için engellendi. O uygulamayı kapatıp tekrar deneyin.</string>
 </resources>

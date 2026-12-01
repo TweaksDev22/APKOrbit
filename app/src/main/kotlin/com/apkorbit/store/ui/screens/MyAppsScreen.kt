@@ -52,6 +52,7 @@ import com.apkorbit.store.data.play.StoreError
 import com.apkorbit.store.install.InstallState
 import com.apkorbit.store.ui.UiState
 import com.apkorbit.store.ui.components.AppRow
+import com.apkorbit.store.ui.components.adaptiveItems
 import com.apkorbit.store.ui.components.ErrorMessage
 import com.apkorbit.store.ui.components.GhostButton
 import com.apkorbit.store.ui.components.GlowButton
@@ -472,8 +473,9 @@ private fun LibraryTab(vm: MyAppsViewModel, onApp: (String) -> Unit, onSignIn: (
         is UiState.Ready -> if (s.data.isEmpty()) {
             Scrollable { Message(stringResource(R.string.library_none), Modifier.fillMaxWidth().padding(top = 80.dp)) }
         } else {
+            val cols = com.apkorbit.store.ui.components.appRowColumns()
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-                items(s.data, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
+                adaptiveItems(s.data, cols, key = { it.packageName }) { _, app -> AppRow(app, onClick = { onApp(app.packageName) }) }
             }
         }
     }
@@ -495,12 +497,13 @@ private fun WishlistTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: P
 
 @Composable
 private fun WishlistList(apps: List<AppSummary>, onApp: (String) -> Unit, padding: PaddingValues) {
+    val cols = com.apkorbit.store.ui.components.appRowColumns()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item {
             Text(stringResource(R.string.wishlist_hint), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         }
-        items(apps, key = { it.packageName }) { app -> AppRow(app, onClick = { onApp(app.packageName) }) }
+        adaptiveItems(apps, cols, key = { it.packageName }) { _, app -> AppRow(app, onClick = { onApp(app.packageName) }) }
     }
 }
 

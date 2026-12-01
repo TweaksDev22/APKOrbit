@@ -23,7 +23,13 @@ import okhttp3.Request
  */
 class SelfUpdate(private val context: Context, private val http: OkHttpClient) {
 
-    data class Release(val version: String, val notes: String, val apkUrl: String, val apkSize: Long, val page: String)
+    data class Release(val version: String, val notes: String, val apkUrl: String, val apkSize: Long, val page: String) {
+        /** The SHA-256 the release notes publish for the APK, if they do. */
+        val sha256: String? get() = shaIn(notes)
+    }
+
+    /** The downloaded APK is not the official one: its hash or its signing key differs. */
+    class VerificationFailed(message: String) : Exception(message)
 
     private val _available = MutableStateFlow<Release?>(null)
     /** The newer release, once found. */
@@ -81,12 +87,58 @@ class SelfUpdate(private val context: Context, private val http: OkHttpClient) {
                 }
             }
         }
+        try {
+            verify(release, file)
+        } catch (e: VerificationFailed) {
+            file.delete()
+            throw e
+        }
         file
     }
+
+    /**
+     * Checks the APK before it is installed: its SHA-256 must match the one in the release notes,
+     * and it must be signed with the same key as this build (Android would refuse it anyway, but
+     * this says why instead of a vague install error).
+     */
+    private fun verify(release: Release, file: File) {
+        release.sha256?.let { expected ->
+            if (!sha256Of(file).equals(expected, ignoreCase = true)) throw VerificationFailed(context.getString(com.apkorbit.store.R.string.self_update_bad_hash))
+        }
+        val mine = signerOf(null)
+        val theirs = signerOf(file)
+        if (mine != null && theirs != mine) throw VerificationFailed(context.getString(com.apkorbit.store.R.string.self_update_bad_signer))
+    }
+
+    /** SHA-256 of the signing certificate of [apk], or of this app when null. */
+    private fun signerOf(apk: File?): String? = runCatching {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+        val info = if (apk == null) pm.getPackageInfo(context.packageName, flags) else pm.getPackageArchiveInfo(apk.path, flags)
+        val cert = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info?.signingInfo?.apkContentsSigners?.firstOrNull()
+        else @Suppress("DEPRECATION") info?.signatures?.firstOrNull()
+        cert?.let { hex(java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }
+    }.getOrNull()
 
     companion object {
         const val REPO = "TweaksDev22/APKOrbit"
         const val ISSUES = "https://github.com/$REPO/issues"
+
+        private val SHA = Regex("SHA-256[^0-9a-fA-F]{0,12}([0-9a-fA-F]{64})")
+
+        internal fun shaIn(notes: String): String? = SHA.find(notes)?.groupValues?.get(1)?.lowercase()
+
+        private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+        internal fun sha256Of(file: File): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(128 * 1024)
+                while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+            }
+            return hex(digest.digest())
+        }
 
         /** "0.13.0" > "0.12.4"; non-numeric parts are ignored. */
         fun isNewer(remote: String, local: String): Boolean {

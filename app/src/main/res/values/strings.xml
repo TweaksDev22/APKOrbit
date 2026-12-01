@@ -224,18 +224,12 @@
     <string name="settings_section_notifications">Notifications and feel</string>
     <string name="settings_smallest_first">Smallest first</string>
     <string name="settings_smallest_first_body">\"Update all\" starts with small updates so they finish fast</string>
-    <string name="settings_group">One notification for downloads</string>
-    <string name="settings_group_body">Several downloads fold into one expandable notification</string>
     <string name="settings_sound">Sound when an install finishes</string>
     <string name="settings_sound_body">APKOrbit\'s short chime</string>
     <string name="settings_haptics">Light vibration</string>
     <string name="settings_haptics_body">On taps and when an install finishes</string>
     <string name="notif_group_title">%1$d downloads in progress</string>
     <string name="settings_section_store">Store</string>
-    <string name="country_title">Store country</string>
-    <string name="country_auto">Automatic (%1$s)</string>
-    <string name="country_search">Search a country</string>
-    <string name="country_note">Changes the lists and apps shown for that country. Downloads and purchases stay tied to your Google account\'s country, so some apps may not download.</string>
     <string name="details_uninstall">Uninstall</string>
     <string name="backup_saving">Saving backup…</string>
     <string name="backup_preparing_share">Preparing the file to share…</string>
@@ -297,4 +291,7 @@
     <string name="follow_new_app_body">%1$s just landed. Tap to see it.</string>
     <string name="settings_icon_badge">Count on the app icon</string>
     <string name="settings_icon_badge_body">Shows how many updates are waiting on the APKOrbit icon</string>
+    <string name="self_update_bad_hash">The downloaded update doesn\'t match the official release (hash differs). It was deleted, try again later.</string>
+    <string name="self_update_bad_signer">The downloaded update isn\'t signed by APKOrbit\'s developer. It was deleted and not installed.</string>
+    <string name="security_obscured">Another app is drawing over the screen, so this tap was blocked for your safety. Close that app and try again.</string>
 </resources>

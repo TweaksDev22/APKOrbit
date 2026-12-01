@@ -22,8 +22,8 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.15.1"
+        versionCode = 20
+        versionName = "0.16.0"
     }
 
     // One stable key for every build, so each new APK installs over the last one.
@@ -45,9 +45,12 @@ android {
             signingConfigs.findByName("stable")?.let { signingConfig = it }
         }
         // The build to install: not debuggable, so Android runs it at full speed (debug builds
-        // of Compose are several times slower). Code shrinking stays off to keep reflection safe.
+        // of Compose are several times slower). R8 drops unused code and resources (most of the
+        // icon set) for a smaller, faster app; names stay readable (see proguard-rules.pro).
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("stable") ?: signingConfigs.getByName("debug")
         }
     }
@@ -78,6 +81,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.androidx.core.ktx)
+    // Installs the baseline profiles (ours and the libraries') on sideloaded installs, where
+    // Play's cloud profiles never arrive: faster first launch and smoother first scrolls.
+    implementation(libs.androidx.profileinstaller)
+    // Fold and hinge positions for foldable phones.
+    implementation(libs.androidx.window)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

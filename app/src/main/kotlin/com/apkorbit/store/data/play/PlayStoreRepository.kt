@@ -21,6 +21,8 @@ import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
@@ -77,10 +79,24 @@ class PlayStoreRepository(
         synchronized(cache) {
             cache[fullKey]?.let { (time, value) -> if (System.currentTimeMillis() - time < ttlMinutes * 60_000) return value as T }
         }
-        return load().also {
-            _offline.value = false
-            synchronized(cache) { cache[fullKey] = System.currentTimeMillis() to it }
+        // One request per key: a prefetch and the screen asking for the same app share it.
+        val job = synchronized(inflight) { inflight.getOrPut(fullKey) { background.async { load() } } }
+        return try {
+            (job.await() as T).also {
+                _offline.value = false
+                synchronized(cache) { cache[fullKey] = System.currentTimeMillis() to it }
+            }
+        } finally {
+            synchronized(inflight) { if (inflight[fullKey] === job) inflight.remove(fullKey) }
         }
+    }
+
+    private val inflight = HashMap<String, kotlinx.coroutines.Deferred<Any>>()
+    private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** Starts loading an app's page before it is opened (on press), so it opens at once. */
+    fun prefetch(packageName: String) {
+        background.launch { runCatching { details(packageName) } }
     }
 
     /**

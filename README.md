@@ -130,6 +130,23 @@ Highlights:
 - **Data saving:** images are requested at their display size and fetched smaller on mobile
   data, with a 256 MB image cache.
 
+### Every screen size
+- **Phones:** the floating bar at the bottom. With very large text it shows icons only, so
+  nothing gets cut off.
+- **Phones held sideways, small tablets and unfolded phones:** the bar moves to a side rail,
+  and lists switch to two columns when they have the room.
+- **Tablets:** the list on one side and the app's page on the other.
+- **Foldables:** the two panes split exactly at the hinge, so nothing sits on the fold.
+- App pages, settings and reviews keep a comfortable reading width on big screens.
+
+### Speed
+- **Small app:** unused code and resources are stripped at build time (about 3.6 MB, down
+  from 15.6 MB).
+- **Faster first launch and scrolling:** baseline profiles are installed with the app, even
+  outside Google Play.
+- **Pages open instantly:** an app's page starts loading as soon as you touch it, and a page
+  is never fetched twice at once.
+
 ### Smart helpers
 - **First-run guide** after sign-in (theme, notifications, background, payments), and a
   **"What's new"** sheet after each update.
@@ -140,8 +157,7 @@ Highlights:
 - **Import** apps installed by other stores (Aurora, AppGallery, …) so APKOrbit looks after them.
 - **Uninstall several apps at once**, installed app info, and a shortcut to the app's Android
   settings.
-- **Clear temporary files**, a **Quick Settings tile** for "Update all", and a
-  **two-pane layout** on tablets.
+- **Clear temporary files** and a **Quick Settings tile** for "Update all".
 
 ### Built-in maintenance
 - **Self-update:** APKOrbit checks this repository's releases and updates itself.
@@ -204,6 +220,13 @@ Every download and update goes through these checks:
 - **New sensitive permissions:** if an update asks for new *dangerous* permissions (location,
   camera, SMS, …), it pauses and lists them until you allow or decline. In the background you
   get a notification.
+- **Encrypted account:** your Play session is encrypted with a key kept in the Android
+  Keystore, so a copy of the app's files is useless on its own.
+- **Tapjacking protection:** install, approve and remove buttons refuse taps that pass through
+  another app drawn over the screen. On Android 12 and later, such overlays are hidden while
+  APKOrbit is open.
+- **APKOrbit's own updates:** before installing, the downloaded APK must match the SHA-256 in
+  the release notes and be signed with the same key as the installed app.
 - **Rollback:** the previous version's APKs are kept, one per app. Android cannot install an
   older version over a newer one, so a rollback uninstalls first, and the app's data is lost.
   APKOrbit warns you before it does this.
