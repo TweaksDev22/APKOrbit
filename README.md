@@ -140,8 +140,6 @@ Highlights:
 - App pages, settings and reviews keep a comfortable reading width on big screens.
 
 ### Speed
-- **Small app:** unused code and resources are stripped at build time (about 3.6 MB, down
-  from 15.6 MB).
 - **Faster first launch and scrolling:** baseline profiles are installed with the app, even
   outside Google Play.
 - **Pages open instantly:** an app's page starts loading as soon as you touch it, and a page

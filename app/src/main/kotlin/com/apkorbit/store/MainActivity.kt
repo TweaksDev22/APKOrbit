@@ -74,14 +74,16 @@ class MainActivity : ComponentActivity() {
     private fun trackFolds() {
         val tracker = runCatching { androidx.window.layout.WindowInfoTracker.getOrCreate(this) }.getOrNull() ?: return
         lifecycleScope.launch {
-            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            // Fold information is optional: a system whose window extensions misbehave just gets
+            // the normal layout, never a crash.
+            runCatching { repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 tracker.windowLayoutInfo(this@MainActivity).collect { info ->
                     val fold = info.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull {
                         it.isSeparating && it.orientation == androidx.window.layout.FoldingFeature.Orientation.VERTICAL
                     }
                     hinge.value = fold?.bounds?.let { com.apkorbit.store.ui.Hinge(it.left, it.right) }
                 }
-            }
+            } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         }
     }
 
