@@ -261,7 +261,7 @@ cd APKOrbit
 | Tool | Version |
 |---|---|
 | JDK | 21 |
-| Android SDK | 36 (build-tools 36.0.0) |
+| Android SDK | platform 37 to compile (targets 36), build-tools 36.0.0 |
 | Android Gradle Plugin | 9.3 |
 | Kotlin | 2.3 |
 | Gradle | 9.5 (wrapper included) |
