@@ -16,14 +16,14 @@ kotlin {
 
 android {
     namespace = "com.apkorbit.store"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.18.0"
+        versionCode = 28
+        versionName = "0.18.1"
     }
 
     // One stable key for every build, so each new APK installs over the last one.
