@@ -101,11 +101,13 @@ class AppGraph(app: Application) {
     val notifier = Notifier(app)
     // Play metadata (titles, descriptions) in the app's language.
     val store = PlayStoreRepository(http, java.io.File(app.filesDir, "offline"), accounts, locale = { settings.playLocale() })
-    val purchases = PurchaseBridge(app)
-    val wishlist = com.apkorbit.store.data.play.WishlistStore(store)
+    // Only reached from the app page and My apps, never while the first screen draws, so they are
+    // built on first use instead of at start-up.
+    val purchases by lazy { PurchaseBridge(app) }
+    val wishlist by lazy { com.apkorbit.store.data.play.WishlistStore(store) }
     val selfUpdate = com.apkorbit.store.system.SelfUpdate(app, http)
-    val backup = com.apkorbit.store.system.ApkBackup(app)
-    val backups = com.apkorbit.store.system.BackupJobs(app, scope, backup)
+    val backup by lazy { com.apkorbit.store.system.ApkBackup(app) }
+    val backups by lazy { com.apkorbit.store.system.BackupJobs(app, scope, backup) }
     val rollback = com.apkorbit.store.install.RollbackStore(app)
     val trackers = com.apkorbit.store.security.TrackerReports(app)
     val installs = InstallManager(

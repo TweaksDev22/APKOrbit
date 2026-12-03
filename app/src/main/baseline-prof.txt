@@ -1,11 +1,30 @@
 # APKOrbit baseline profile: code compiled ahead of time on install (via profileinstaller),
 # so start-up and the first scrolls don't wait for the JIT. Library profiles (Compose, Coil,
 # OkHttp) are merged in automatically.
+
+# Start-up path
 HSPLcom/apkorbit/store/OrbitApp;->**(**)**
 HSPLcom/apkorbit/store/AppGraph;->**(**)**
 HSPLcom/apkorbit/store/MainActivity;->**(**)**
+
+# Screens, data and app services
 HSPLcom/apkorbit/store/ui/**;->**(**)**
 HSPLcom/apkorbit/store/data/**;->**(**)**
 HSPLcom/apkorbit/store/system/**;->**(**)**
+# Download and install hot path, run on every update
+HSPLcom/apkorbit/store/install/**;->**(**)**
+# Account decryption on launch, tracker scan before install
+HSPLcom/apkorbit/store/security/**;->**(**)**
+# Notifications and the periodic worker
+HSPLcom/apkorbit/store/notify/**;->**(**)**
+HSPLcom/apkorbit/store/microg/**;->**(**)**
+HSPLcom/apkorbit/store/billing/**;->**(**)**
+HSPLcom/apkorbit/store/widget/**;->**(**)**
+
+# Classes loaded during start-up and the main flows
 Lcom/apkorbit/store/ui/**;
 Lcom/apkorbit/store/data/**;
+Lcom/apkorbit/store/install/**;
+Lcom/apkorbit/store/security/**;
+Lcom/apkorbit/store/system/**;
+Lcom/apkorbit/store/notify/**;
