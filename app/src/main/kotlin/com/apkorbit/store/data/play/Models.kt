@@ -41,6 +41,8 @@ data class AppDetails(
     val developerId: String = "",
     /** Count of 5,4,3,2,1-star ratings, in that order. */
     val stars: List<Long> = emptyList(),
+    /** SHA-256 of the signing certificate(s) Google Play reports, hex, for fake-app detection. */
+    val certificateShas: List<String> = emptyList(),
 ) {
     @kotlinx.serialization.Serializable
     data class Beta(val subscribed: Boolean, val email: String)

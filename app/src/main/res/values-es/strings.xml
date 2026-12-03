@@ -318,4 +318,22 @@
     <string name="settings_keep_previous">Guardar versiones anteriores</string>
     <string name="settings_keep_previous_body">Para volver atrás tras una actualización · %1$s usados</string>
     <string name="settings_keep_previous_clear">Borrar versiones guardadas</string>
+    <string name="updates_selected">Actualizar seleccionados (%1$d)</string>
+    <string name="updates_select_all">Seleccionar todo</string>
+    <string name="updates_select_none">Quitar selección</string>
+    <string name="updates_whats_new">Novedades</string>
+    <string name="updates_hide_changes">Ocultar</string>
+    <string name="fake_title">Firmada con otra clave</string>
+    <string name="fake_body">La copia en tu dispositivo está firmada con una clave distinta a la de Google Play para esta app. Puede estar modificada o ser falsa. Considera reinstalarla desde APKOrbit.</string>
+    <string name="share_title">Compartir app</string>
+    <string name="share_copy">Copiar enlace</string>
+    <string name="share_send">Compartir</string>
+    <string name="privacy_dash_title">Privacidad</string>
+    <string name="privacy_dash_subtitle">Rastreadores y permisos de tus apps</string>
+    <string name="privacy_intro">Tus apps, ordenadas por rastreadores conocidos y permisos sensibles. Analizado en tu dispositivo.</string>
+    <string name="privacy_scanning">Analizando %1$d de %2$d…</string>
+    <string name="privacy_empty">Nada que mostrar.</string>
+    <string name="privacy_no_trackers">Sin rastreadores conocidos</string>
+    <string name="privacy_trackers_n">%1$d rastreadores</string>
+    <string name="privacy_perms_n">%1$d permisos sensibles</string>
 </resources>

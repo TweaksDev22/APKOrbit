@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
@@ -238,7 +240,13 @@ fun DetailsScreen(
                 }
             }
             if (ready != null && ready.data.shareUrl.isNotBlank()) {
-                IconButton(onClick = { share(context, ready.data) }) { Icon(Icons.Rounded.Share, null) }
+                var shareOpen by remember { mutableStateOf(false) }
+                IconButton(onClick = { shareOpen = true }) { Icon(Icons.Rounded.Share, null) }
+                if (shareOpen) {
+                    GlassSheet(onDismiss = { shareOpen = false }, title = stringResource(R.string.share_title)) {
+                        ShareSheet(ready.data)
+                    }
+                }
             }
         }
         when (val s = vm.state) {
@@ -307,6 +315,9 @@ private fun Details(
         vm.message?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Teal, modifier = Modifier.padding(20.dp, 10.dp))
         }
+
+        // The installed copy is signed by a different key than Google Play's: it may be modified or fake.
+        if (vm.installedVersion != null) FakeAppCard(vm.packageName, app.certificateShas)
 
         // Backup and share, for apps on the device
         if (vm.installedVersion != null) {
@@ -611,6 +622,33 @@ private fun share(context: Context, app: AppDetails) {
     context.startActivity(Intent.createChooser(send, null))
 }
 
+/** A QR code and the link for an app, so it can be shared face to face or sent on. */
+@Composable
+private fun ShareSheet(app: AppDetails) {
+    val context = LocalContext.current
+    val qr = remember(app.shareUrl) { com.apkorbit.store.system.QrCodes.bitmap(app.shareUrl) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (qr != null) {
+            androidx.compose.foundation.Image(
+                bitmap = qr.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.padding(8.dp).size(220.dp).clip(MaterialTheme.shapes.medium)
+                    .background(androidx.compose.ui.graphics.Color.White).padding(10.dp),
+            )
+        }
+        Text(app.shareUrl, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton(stringResource(R.string.share_copy), {
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText(app.summary.name, app.shareUrl))
+                android.widget.Toast.makeText(context, R.string.crash_copied, android.widget.Toast.LENGTH_SHORT).show()
+            }, Modifier.weight(1f))
+            GlowButton(stringResource(R.string.share_send), { share(context, app) }, Modifier.weight(1f))
+        }
+    }
+}
+
 @Composable
 private fun UninstallButton(vm: DetailsViewModel, modifier: Modifier) {
     Box(
@@ -722,5 +760,29 @@ private fun TrackersCard(packageName: String, version: Any?) {
         }
         Spacer(Modifier.height(6.dp))
         Text(stringResource(R.string.trackers_note), style = MaterialTheme.typography.bodySmall, color = OrbitColors.TextDim)
+    }
+}
+
+/**
+ * Warns when the copy on the device is signed by a different key than Google Play reports for this
+ * app — a strong sign it was modified or is a fake. Silent when the signer matches or Play gave no
+ * certificate. Comparison runs on the device; nothing is sent.
+ */
+@Composable
+private fun FakeAppCard(packageName: String, officialShas: List<String>) {
+    val g = graph
+    val matches = remember(packageName, officialShas) { g.installedApps.matchesOfficialSigner(packageName, officialShas) }
+    if (matches != false) return
+    Column(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .glass(MaterialTheme.shapes.large).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.GppMaybe, null, tint = OrbitColors.Danger)
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.fake_title), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Danger)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.fake_body), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
     }
 }

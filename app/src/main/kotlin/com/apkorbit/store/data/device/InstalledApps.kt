@@ -105,6 +105,41 @@ class InstalledApps(private val context: Context) {
         MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
+    /** The sensitive ("dangerous") permissions an installed app has requested, by name. */
+    fun dangerousPermissions(packageName: String): List<String> = runCatching {
+        val info = pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        (info.requestedPermissions?.toList() ?: emptyList()).filter { name ->
+            val perm = runCatching { pm.getPermissionInfo(name, 0) }.getOrNull() ?: return@filter false
+            val level = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) perm.protection
+            else @Suppress("DEPRECATION") (perm.protectionLevel and android.content.pm.PermissionInfo.PROTECTION_MASK_BASE)
+            level == android.content.pm.PermissionInfo.PROTECTION_DANGEROUS
+        }.sorted()
+    }.getOrDefault(emptyList())
+
+    /** SHA-256 (lower-case hex) of every certificate the installed app is signed with. */
+    fun certificateShas256(packageName: String): List<String> = runCatching {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        signatures.orEmpty().map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }
+    }.getOrDefault(emptyList())
+
+    /**
+     * Whether [packageName]'s signer matches what Google Play reports for the app:
+     * true = matches, false = a different key (possibly modified or fake), null = can't tell
+     * (Play gave no certificate, or the app isn't installed).
+     */
+    fun matchesOfficialSigner(packageName: String, playShas: List<String>): Boolean? {
+        if (playShas.isEmpty()) return null
+        val installed = certificateShas256(packageName)
+        if (installed.isEmpty()) return null
+        val official = playShas.map { it.lowercase() }.toSet()
+        return installed.any { it in official }
+    }
+
     /** The installed base APK and the ids Play needs to serve delta patches against it (hashes it: off the main thread). */
     fun patchBase(packageName: String): com.apkorbit.store.data.play.PatchBase? = runCatching {
         com.aurora.gplayapi.android.InstalledPatchBase.read(context, packageName)?.let {

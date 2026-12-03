@@ -319,4 +319,22 @@
     <string name="settings_keep_previous">Keep previous versions</string>
     <string name="settings_keep_previous_body">So you can go back after an update · %1$s used</string>
     <string name="settings_keep_previous_clear">Delete saved versions</string>
+    <string name="updates_selected">Update selected (%1$d)</string>
+    <string name="updates_select_all">Select all</string>
+    <string name="updates_select_none">Clear</string>
+    <string name="updates_whats_new">What\'s new</string>
+    <string name="updates_hide_changes">Hide</string>
+    <string name="fake_title">Signed by a different key</string>
+    <string name="fake_body">The copy on your device is signed by a different key than Google Play\'s for this app. It may have been modified or be a fake. Consider reinstalling it from APKOrbit.</string>
+    <string name="share_title">Share app</string>
+    <string name="share_copy">Copy link</string>
+    <string name="share_send">Share</string>
+    <string name="privacy_dash_title">Privacy</string>
+    <string name="privacy_dash_subtitle">Trackers and permissions across your apps</string>
+    <string name="privacy_intro">Your apps, ranked by known trackers and sensitive permissions. Scanned on your device.</string>
+    <string name="privacy_scanning">Scanning %1$d of %2$d…</string>
+    <string name="privacy_empty">Nothing to show.</string>
+    <string name="privacy_no_trackers">No known trackers</string>
+    <string name="privacy_trackers_n">%1$d trackers</string>
+    <string name="privacy_perms_n">%1$d sensitive permissions</string>
 </resources>

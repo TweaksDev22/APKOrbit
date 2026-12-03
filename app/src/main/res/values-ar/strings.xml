@@ -335,4 +335,22 @@
     <string name="settings_keep_previous">الاحتفاظ بالنسخ السابقة</string>
     <string name="settings_keep_previous_body">عشان ترجع لها بعد أي تحديث · المساحة: %1$s</string>
     <string name="settings_keep_previous_clear">حذف النسخ المحفوظة</string>
+    <string name="updates_selected">تحديث المحدد (%1$d)</string>
+    <string name="updates_select_all">تحديد الكل</string>
+    <string name="updates_select_none">إلغاء التحديد</string>
+    <string name="updates_whats_new">ما الجديد</string>
+    <string name="updates_hide_changes">إخفاء</string>
+    <string name="fake_title">موقّع بمفتاح مختلف</string>
+    <string name="fake_body">النسخة المثبّتة على جهازك موقّعة بمفتاح مختلف عن مفتاح Google Play لهذا التطبيق. قد تكون معدّلة أو مزوّرة. يُفضّل إعادة تثبيتها من APKOrbit.</string>
+    <string name="share_title">مشاركة التطبيق</string>
+    <string name="share_copy">نسخ الرابط</string>
+    <string name="share_send">مشاركة</string>
+    <string name="privacy_dash_title">الخصوصية</string>
+    <string name="privacy_dash_subtitle">المتتبّعات والصلاحيات في تطبيقاتك</string>
+    <string name="privacy_intro">تطبيقاتك مرتّبة حسب المتتبّعات المعروفة والصلاحيات الحساسة. الفحص على جهازك.</string>
+    <string name="privacy_scanning">جاري الفحص %1$d من %2$d…</string>
+    <string name="privacy_empty">لا شيء لعرضه.</string>
+    <string name="privacy_no_trackers">بلا متتبّعات معروفة</string>
+    <string name="privacy_trackers_n">%1$d متتبّع</string>
+    <string name="privacy_perms_n">%1$d صلاحية حساسة</string>
 </resources>

@@ -95,6 +95,7 @@ object Routes {
     const val CATEGORY = "category?url={url}&title={title}"
     const val DEVELOPER = "developer/{id}?name={name}"
     const val HISTORY = "history"
+    const val PRIVACY = "privacy"
     const val SETTINGS = "settings"
     const val WELCOME = "welcome"
     fun reviews(pkg: String) = "reviews/$pkg"
@@ -223,6 +224,7 @@ fun OrbitNavHost(deepLinks: Flow<String>, hinge: Hinge? = null) {
                     contentPadding = barSpace,
                     onHistory = { nav.navigate(Routes.HISTORY) },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
+                    onPrivacy = { nav.navigate(Routes.PRIVACY) },
                 )
             }
             composable(Routes.DETAILS, arguments = listOf(navArgument("pkg") { type = NavType.StringType })) { e ->
@@ -287,6 +289,11 @@ fun OrbitNavHost(deepLinks: Flow<String>, hinge: Hinge? = null) {
             composable(Routes.HISTORY) {
                 Readable {
                 com.apkorbit.store.ui.screens.HistoryScreen(onApp = openApp, onBack = { nav.popBackStack() })
+                }
+            }
+            composable(Routes.PRIVACY) {
+                Readable {
+                com.apkorbit.store.ui.screens.PrivacyScreen(onBack = { nav.popBackStack() }, onApp = openApp)
                 }
             }
         }

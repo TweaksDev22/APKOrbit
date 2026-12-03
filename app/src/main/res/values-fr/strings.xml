@@ -318,4 +318,22 @@
     <string name="settings_keep_previous">Garder les versions précédentes</string>
     <string name="settings_keep_previous_body">Pour revenir en arrière après une mise à jour · %1$s utilisés</string>
     <string name="settings_keep_previous_clear">Supprimer les versions gardées</string>
+    <string name="updates_selected">Mettre à jour la sélection (%1$d)</string>
+    <string name="updates_select_all">Tout sélectionner</string>
+    <string name="updates_select_none">Tout désélectionner</string>
+    <string name="updates_whats_new">Nouveautés</string>
+    <string name="updates_hide_changes">Masquer</string>
+    <string name="fake_title">Signé avec une autre clé</string>
+    <string name="fake_body">La copie sur votre appareil est signée avec une clé différente de celle de Google Play pour cette app. Elle a peut-être été modifiée ou est une contrefaçon. Envisagez de la réinstaller depuis APKOrbit.</string>
+    <string name="share_title">Partager l\'app</string>
+    <string name="share_copy">Copier le lien</string>
+    <string name="share_send">Partager</string>
+    <string name="privacy_dash_title">Confidentialité</string>
+    <string name="privacy_dash_subtitle">Traceurs et autorisations de vos apps</string>
+    <string name="privacy_intro">Vos apps, classées par traceurs connus et autorisations sensibles. Analysé sur votre appareil.</string>
+    <string name="privacy_scanning">Analyse %1$d sur %2$d…</string>
+    <string name="privacy_empty">Rien à afficher.</string>
+    <string name="privacy_no_trackers">Aucun traceur connu</string>
+    <string name="privacy_trackers_n">%1$d traceurs</string>
+    <string name="privacy_perms_n">%1$d autorisations sensibles</string>
 </resources>

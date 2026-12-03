@@ -11,6 +11,15 @@ import com.aurora.gplayapi.model.StreamCluster
 
 internal object PlayMapper {
 
+    /** Play sends certificate hashes as hex or URL-safe base64; compare everything in lower-case hex. */
+    private fun normalizeHex(value: String): String {
+        val v = value.trim().removePrefix("sha256:").replace(":", "")
+        if (v.matches(Regex("[0-9a-fA-F]+"))) return v.lowercase()
+        return runCatching {
+            java.util.Base64.getUrlDecoder().decode(v.trimEnd('=')).joinToString("") { "%02x".format(it) }
+        }.getOrDefault(v.lowercase())
+    }
+
     fun summary(app: App): AppSummary = AppSummary(
         packageName = app.packageName,
         name = app.displayName.ifBlank { app.packageName },
@@ -43,6 +52,8 @@ internal object PlayMapper {
         beta = app.testingProgram?.takeIf { it.isAvailable }?.let { AppDetails.Beta(it.isSubscribed, it.email) },
         developerId = app.developerId,
         stars = with(app.rating) { listOf(fiveStar, fourStar, threeStar, twoStar, oneStar) }.takeIf { it.sum() > 0 }.orEmpty(),
+        certificateShas = (app.certificateSetList.map { it.sha256 } + app.certificateHashList)
+            .map { normalizeHex(it) }.filter { it.length == 64 }.distinct(),
     )
 
     fun review(r: Review) = UserReview(

@@ -83,6 +83,7 @@ fun AccountScreen(
     contentPadding: PaddingValues,
     onHistory: () -> Unit = {},
     onSettings: () -> Unit = {},
+    onPrivacy: () -> Unit = {},
 ) {
     val g = graph
     val accounts by g.accounts.accounts.collectAsState()
@@ -132,6 +133,8 @@ fun AccountScreen(
             NavRow(Icons.Rounded.Settings, stringResource(R.string.account_settings), stringResource(R.string.settings_subtitle), onSettings)
             Divider()
             NavRow(Icons.Rounded.History, stringResource(R.string.history_title), null, onHistory)
+            Divider()
+            NavRow(Icons.Rounded.Shield, stringResource(R.string.privacy_dash_title), stringResource(R.string.privacy_dash_subtitle), onPrivacy)
         }
     }
 }

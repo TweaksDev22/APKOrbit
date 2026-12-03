@@ -318,4 +318,22 @@
     <string name="settings_keep_previous">Önceki sürümleri sakla</string>
     <string name="settings_keep_previous_body">Güncellemeden sonra geri dönebilmek için · %1$s kullanılıyor</string>
     <string name="settings_keep_previous_clear">Saklanan sürümleri sil</string>
+    <string name="updates_selected">Seçileni güncelle (%1$d)</string>
+    <string name="updates_select_all">Tümünü seç</string>
+    <string name="updates_select_none">Seçimi kaldır</string>
+    <string name="updates_whats_new">Yenilikler</string>
+    <string name="updates_hide_changes">Gizle</string>
+    <string name="fake_title">Farklı bir anahtarla imzalı</string>
+    <string name="fake_body">Cihazınızdaki kopya, bu uygulama için Google Play\'in anahtarından farklı bir anahtarla imzalanmış. Değiştirilmiş veya sahte olabilir. APKOrbit\'ten yeniden yüklemeyi düşünün.</string>
+    <string name="share_title">Uygulamayı paylaş</string>
+    <string name="share_copy">Bağlantıyı kopyala</string>
+    <string name="share_send">Paylaş</string>
+    <string name="privacy_dash_title">Gizlilik</string>
+    <string name="privacy_dash_subtitle">Uygulamalarınızdaki izleyiciler ve izinler</string>
+    <string name="privacy_intro">Uygulamalarınız, bilinen izleyicilere ve hassas izinlere göre sıralanır. Cihazınızda tarandı.</string>
+    <string name="privacy_scanning">%2$d uygulamadan %1$d taranıyor…</string>
+    <string name="privacy_empty">Gösterilecek bir şey yok.</string>
+    <string name="privacy_no_trackers">Bilinen izleyici yok</string>
+    <string name="privacy_trackers_n">%1$d izleyici</string>
+    <string name="privacy_perms_n">%1$d hassas izin</string>
 </resources>

@@ -22,8 +22,8 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.19.1"
+        versionCode = 31
+        versionName = "0.20.0"
     }
 
     // One stable key for every build, so each new APK installs over the last one.
@@ -103,6 +103,7 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.robolectric)

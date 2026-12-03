@@ -8,6 +8,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Download
 import com.apkorbit.store.ui.theme.glass
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.Alignment
@@ -77,6 +79,11 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     var ignoredUpdates by mutableStateOf<List<AppUpdate>>(emptyList())
         private set
     private var allUpdates: List<AppUpdate> = emptyList()
+    private var lastShown: Set<String> = emptySet()
+
+    /** Packages ticked for "Update selected". New updates start ticked; the user can untick them. */
+    var selectedUpdates by mutableStateOf<Set<String>>(emptySet())
+        private set
     var store by mutableStateOf<UiState<List<Listed>>>(UiState.Loading)
         private set
     var device by mutableStateOf<UiState<List<Listed>>>(UiState.Loading)
@@ -192,8 +199,21 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
         val (show, hidden) = app.local.partition(allUpdates)
         updates = UiState.Ready(show)
         ignoredUpdates = hidden
+        // Keep what the user already ticked; tick anything newly offered since the last refresh.
+        val shown = show.map { it.app.packageName }.toSet()
+        val newlyOffered = shown - lastShown
+        selectedUpdates = (selectedUpdates intersect shown) + newlyOffered
+        lastShown = shown
         app.local.saveUpdates(show)
         widgetRefresh()
+    }
+
+    fun toggleUpdate(pkg: String) {
+        selectedUpdates = if (pkg in selectedUpdates) selectedUpdates - pkg else selectedUpdates + pkg
+    }
+
+    fun setAllUpdates(select: Boolean) {
+        selectedUpdates = if (select) (updates as? UiState.Ready)?.data?.map { it.app.packageName }?.toSet().orEmpty() else emptySet()
     }
 
     private fun widgetRefresh() = com.apkorbit.store.widget.UpdatesWidget.refresh(app.appContext)
@@ -205,8 +225,9 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     fun update(u: AppUpdate) =
         app.installs.install(u.app.packageName, u.newVersionCode, u.offerType, u.app.name, u.app.iconUrl, u.newVersionName)
 
-    /** Smallest first (if chosen), so most apps finish quickly. */
-    fun updateAll() = (updates as? UiState.Ready)?.data
+    /** Installs the ticked updates, smallest first (if chosen) so most finish quickly. */
+    fun updateSelected() = (updates as? UiState.Ready)?.data
+        ?.filter { it.app.packageName in selectedUpdates }
         ?.let { list -> if (app.settings.smallestFirst) list.sortedBy { it.downloadBytes } else list }
         ?.forEach(::update)
 }
@@ -338,21 +359,39 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
                 ignoredSection(vm)
             }
         } else {
+            val selected = vm.selectedUpdates
+            val allTicked = selected.size == s.data.size
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
                 item {
-                    GlowButton(stringResource(R.string.updates_all, s.data.size), vm::updateAll, Modifier.fillMaxWidth().padding(16.dp, 8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { vm.setAllUpdates(!allTicked) }) {
+                            Text(
+                                stringResource(if (allTicked) R.string.updates_select_none else R.string.updates_select_all),
+                                color = OrbitColors.Teal,
+                            )
+                        }
+                    }
+                    GlowButton(
+                        stringResource(R.string.updates_selected, selected.size),
+                        onClick = { vm.updateSelected() },
+                        modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp),
+                        enabled = selected.isNotEmpty(),
+                    )
                 }
                 items(s.data, key = { it.app.packageName }) { u ->
-                    AppRow(
-                        u.app,
+                    UpdateRow(
+                        u = u,
+                        checked = u.app.packageName in selected,
+                        state = states[u.app.packageName] ?: InstallState.Idle,
+                        onCheck = { vm.toggleUpdate(u.app.packageName) },
                         onClick = { onApp(u.app.packageName) },
-                        subtitle = "${u.newVersionName} · ${formatBytes(u.downloadBytes)}",
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                UpdateButton(states[u.app.packageName] ?: InstallState.Idle) { vm.update(u) }
-                                UpdateMenu(onIgnoreVersion = { vm.ignoreVersion(u) }, onIgnoreApp = { vm.ignoreApp(u) })
-                            }
-                        },
+                        onUpdate = { vm.update(u) },
+                        onIgnoreVersion = { vm.ignoreVersion(u) },
+                        onIgnoreApp = { vm.ignoreApp(u) },
                     )
                 }
                 ignoredSection(vm)
@@ -377,6 +416,64 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ignoredSection(vm: My
             subtitle = u.newVersionName,
             trailing = { androidx.compose.material3.TextButton(onClick = { vm.unignore(u) }) { Text(stringResource(R.string.ignored_restore), color = OrbitColors.Teal) } },
         )
+    }
+}
+
+@Composable
+private fun UpdateRow(
+    u: AppUpdate,
+    checked: Boolean,
+    state: InstallState,
+    onCheck: () -> Unit,
+    onClick: () -> Unit,
+    onUpdate: () -> Unit,
+    onIgnoreVersion: () -> Unit,
+    onIgnoreApp: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val hasNotes = u.changes.isNotBlank()
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Checkbox(
+                checked = checked,
+                onCheckedChange = { onCheck() },
+                modifier = Modifier.padding(start = 8.dp),
+                colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = OrbitColors.Teal),
+            )
+            Box(Modifier.weight(1f)) {
+                AppRow(
+                    u.app,
+                    onClick = onClick,
+                    subtitle = "${u.newVersionName} · ${formatBytes(u.downloadBytes)}",
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            UpdateButton(state) { onUpdate() }
+                            UpdateMenu(onIgnoreVersion = onIgnoreVersion, onIgnoreApp = onIgnoreApp)
+                        }
+                    },
+                )
+            }
+        }
+        if (hasNotes) {
+            Text(
+                stringResource(if (expanded) R.string.updates_hide_changes else R.string.updates_whats_new),
+                style = MaterialTheme.typography.labelLarge,
+                color = OrbitColors.Teal,
+                modifier = Modifier
+                    .padding(start = 64.dp, bottom = 6.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+            androidx.compose.animation.AnimatedVisibility(expanded) {
+                Text(
+                    u.changes.trim(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OrbitColors.TextDim,
+                    modifier = Modifier.padding(start = 64.dp, end = 20.dp, bottom = 12.dp),
+                )
+            }
+        }
     }
 }
 
