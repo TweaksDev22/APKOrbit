@@ -213,7 +213,7 @@ fun DiscoverScreen(
             DiscoverMode.CATEGORIES -> when (val s = vm.categories) {
                 UiState.Loading -> item { Loading(Modifier.fillMaxWidth().height(320.dp)) }
                 is UiState.Error -> item { ErrorMessage(s.error, { vm.refresh(true) }, Modifier.fillMaxWidth().height(360.dp)) }
-                is UiState.Ready -> items(s.data.chunked(categoryCols), key = { it.first().browseUrl }) { row ->
+                is UiState.Ready -> items(s.data.chunked(categoryCols)) { row ->
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { c -> CategoryTile(c, Modifier.weight(1f)) { onCategory(c.browseUrl, c.title) } }
                         repeat(categoryCols - row.size) { Spacer(Modifier.weight(1f)) }

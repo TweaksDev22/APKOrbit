@@ -405,7 +405,9 @@ private fun Details(
             val metered by com.apkorbit.store.system.NetworkState.metered.collectAsState()
             viewing?.let { com.apkorbit.store.ui.components.ScreenshotViewer(app.screenshots, it) { viewing = null } }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(app.screenshots.size, key = { app.screenshots[it] }) { index ->
+                // No content key: Play sometimes lists the same screenshot URL twice, and a
+                // duplicate LazyRow key crashes. The index (the default) is unique and the order is fixed.
+                items(app.screenshots.size) { index ->
                     val url = app.screenshots[index]
                     AsyncImage(
                         model = com.apkorbit.store.ui.components.playImage(url, if (metered) 420 else 660, byHeight = true),
