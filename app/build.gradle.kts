@@ -22,8 +22,8 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.16.1"
+        versionCode = 22
+        versionName = "0.17.0"
     }
 
     // One stable key for every build, so each new APK installs over the last one.
@@ -45,11 +45,11 @@ android {
             signingConfigs.findByName("stable")?.let { signingConfig = it }
         }
         // The build to install: not debuggable, so Android runs it at full speed (debug builds
-        // of Compose are several times slower). R8 shrinking is off: 0.16.0 shipped with it and
-        // stopped working on users' phones; keep it off until it can be tested on a device.
+        // of Compose are several times slower). R8 removes unused code and resources only: no
+        // optimization or renaming (0.16.0 with full R8 broke on phones; see proguard-rules.pro).
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("stable") ?: signingConfigs.getByName("debug")
         }
