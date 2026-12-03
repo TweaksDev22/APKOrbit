@@ -48,10 +48,13 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(AppSettings.localized(base))
+        com.apkorbit.store.system.CrashReport.install(this)
     }
 
     override fun onCreate() {
         super.onCreate()
+        // A crash report is waiting: show it (MainActivity) without starting what crashed.
+        if (com.apkorbit.store.system.CrashReport.pending(this)) return
         graph = AppGraph(this)
         ThemeState.choice = graph.settings.theme
         com.apkorbit.store.ui.theme.DisplayState.apply(graph.settings.textScale, graph.settings.compact)

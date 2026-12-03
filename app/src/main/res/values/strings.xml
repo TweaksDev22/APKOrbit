@@ -294,4 +294,9 @@
     <string name="self_update_bad_hash">The downloaded update doesn\'t match the official release (hash differs). It was deleted, try again later.</string>
     <string name="self_update_bad_signer">The downloaded update isn\'t signed by APKOrbit\'s developer. It was deleted and not installed.</string>
     <string name="security_obscured">Another app is drawing over the screen, so this tap was blocked for your safety. Close that app and try again.</string>
+    <string name="crash_title">APKOrbit stopped unexpectedly</string>
+    <string name="crash_body">Here is what went wrong. Tap Copy and send it to the developer, then Continue.</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_continue">Continue</string>
+    <string name="crash_copied">Copied</string>
 </resources>

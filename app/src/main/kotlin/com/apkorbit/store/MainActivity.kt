@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.apkorbit.store.system.CrashReport.showIfPending(this)) return
         val graph = (application as OrbitApp).graph
         handle(intent)
         // Hide other apps' overlays while APKOrbit is on screen (anti-tapjacking, Android 12+).
