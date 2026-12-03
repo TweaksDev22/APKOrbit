@@ -262,9 +262,9 @@ cd APKOrbit
 |---|---|
 | JDK | 21 |
 | Android SDK | platform 37 to compile (targets 36), build-tools 36.0.0 |
-| Android Gradle Plugin | 9.3 |
-| Kotlin | 2.3 |
-| Gradle | 9.5 (wrapper included) |
+| Android Gradle Plugin | 9.5 |
+| Kotlin | 2.4 |
+| Gradle | 9.6 (wrapper included) |
 
 > **Signing:** official builds are signed with the developer's key (`signing/apkorbit.keystore`),
 > which is **not** in this repository. Without it, builds use the debug key and cannot be
@@ -313,6 +313,8 @@ MockWebServer.
 - **Bugs and ideas:** open an [issue](https://github.com/TweaksDev22/APKOrbit/issues/new/choose),
   or in the app go to **Settings → About APKOrbit → Report a problem**, which fills in your
   version and device for you.
+- **Want to help build it?** See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and
+  send a change.
 - **Security vulnerabilities:** please **do not** open a public issue. Use
   [private vulnerability reporting](https://github.com/TweaksDev22/APKOrbit/security/advisories/new),
   as described in [SECURITY.md](SECURITY.md).

@@ -53,18 +53,32 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
 
     override fun onCreate() {
         super.onCreate()
+        // In debug builds, make accidental disk or network work on the main thread loud, so a
+        // slow-start regression is caught while developing instead of on a user's phone.
+        if (BuildConfig.DEBUG) enableStrictMode()
         // A crash report is waiting: show it (MainActivity) without starting what crashed.
         if (com.apkorbit.store.system.CrashReport.pending(this)) return
         graph = AppGraph(this)
+        // Only what the first frame needs runs on the main thread here.
         ThemeState.choice = graph.settings.theme
         com.apkorbit.store.ui.theme.DisplayState.apply(graph.settings.textScale, graph.settings.compact)
         com.apkorbit.store.system.NetworkState.start(this)
         com.apkorbit.store.system.Feedback.hapticsOn = graph.settings.haptics
-        UpdateCheckWorker.schedule(this)
-        com.apkorbit.store.system.LauncherBadge.refresh(this)
         graph.refreshActiveAccount()
-        // Is there a newer APKOrbit on GitHub? (quietly; shown in Settings and as a notification)
-        graph.scope.launch { runCatching { graph.selfUpdate.check()?.let { graph.notifier.selfUpdate(it.version) } } }
+        // Everything else is off the start-up path: it touches disk (WorkManager's database, the
+        // badge providers) or the network, and none of it is needed to draw the first screen.
+        graph.scope.launch {
+            runCatching { UpdateCheckWorker.schedule(this@OrbitApp) }
+            runCatching { com.apkorbit.store.system.LauncherBadge.refresh(this@OrbitApp) }
+            // Is there a newer APKOrbit on GitHub? (quietly; shown in Settings and as a notification)
+            runCatching { graph.selfUpdate.check()?.let { graph.notifier.selfUpdate(it.version) } }
+        }
+    }
+
+    private fun enableStrictMode() {
+        android.os.StrictMode.setThreadPolicy(
+            android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build(),
+        )
     }
 }
 

@@ -93,7 +93,7 @@ APKOrbit متجر تطبيقات مستقل يعرض تطبيقات Google Play 
 ./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk
 ```
 
-المتطلبات: JDK 21، وAndroid SDK 36، وAGP 9.3، وKotlin 2.3، وJetpack Compose.
+المتطلبات: JDK 21، وAndroid SDK 37 للبناء (الاستهداف 36)، وAGP 9.5، وKotlin 2.4، وGradle 9.6، وJetpack Compose.
 
 > **الإصدارات:** المطوّر يبني APK موقّعاً ويضعه في `dist/` مع ملاحظاته، ثم يدفع وسم `vX.Y.Z`، فينشر سير العمل `release.yml` الإصدار تلقائياً، ويصل إشعار التحديث لكل المستخدمين.
 >
