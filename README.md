@@ -161,6 +161,9 @@ Highlights:
 - **Self-update:** APKOrbit checks this repository's releases and updates itself.
 - **Report a problem:** opens a GitHub issue with your app version and device details already
   filled in.
+- **Crash screen:** if APKOrbit stops unexpectedly, the next launch shows the error once, with
+  buttons to copy it or open a ready-to-submit GitHub issue (version, device and trace filled in).
+  Then the app starts normally.
 
 ## Requirements
 
@@ -235,7 +238,7 @@ Every download and update goes through these checks:
   Play (to browse and download) and to GitHub (to check
   for its own updates).
 - **Account tokens and settings** stay in APKOrbit's private storage on your device.
-- **Bug reports** are filed by you on GitHub; nothing is sent automatically.
+- **Bug and crash reports** are filed by you on GitHub; nothing is sent automatically.
 
 ## Building from source
 
