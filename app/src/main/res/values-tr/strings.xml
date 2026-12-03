@@ -299,4 +299,23 @@
     <string name="crash_copy">Kopyala</string>
     <string name="crash_continue">Devam</string>
     <string name="crash_copied">Kopyalandı</string>
+    <string name="downloads_waiting_network">İnternet bekleniyor</string>
+    <string name="downloads_waiting_network_body">Bağlantı koptu. İnternet geri geldiğinde kaldığı yerden devam edecek.</string>
+    <string name="trackers_notif_body">%1$d izleyici içeriyor</string>
+    <string name="trackers_ask_title">İzleyici bulundu</string>
+    <string name="trackers_ask_body">İndirilen dosyada şu izleme veya reklam kitaplıkları bulundu:</string>
+    <string name="trackers_title">İzleyiciler</string>
+    <string name="trackers_title_count">İzleyiciler (%1$d)</string>
+    <string name="trackers_scanning">Taranıyor…</string>
+    <string name="trackers_none">Bilinen izleyici bulunamadı</string>
+    <string name="trackers_kind_ads">Reklam</string>
+    <string name="trackers_kind_analytics">Analitik</string>
+    <string name="trackers_kind_crash">Çökme raporları</string>
+    <string name="trackers_kind_social">Giriş ve paylaşım</string>
+    <string name="trackers_note">Telefonunuzda tarandı. Yalnızca bilinen kitaplıklar algılanır.</string>
+    <string name="settings_ask_trackers">İzleyicileri yüklemeden önce sor</string>
+    <string name="settings_ask_trackers_body">Yeni izleyici içeren bir uygulama veya güncellemeyi yüklemeden önce dur</string>
+    <string name="settings_keep_previous">Önceki sürümleri sakla</string>
+    <string name="settings_keep_previous_body">Güncellemeden sonra geri dönebilmek için · %1$s kullanılıyor</string>
+    <string name="settings_keep_previous_clear">Saklanan sürümleri sil</string>
 </resources>

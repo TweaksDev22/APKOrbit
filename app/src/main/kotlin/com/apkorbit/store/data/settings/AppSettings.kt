@@ -63,6 +63,16 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SMALLEST_FIRST, true)
         set(value) = prefs.edit { putBoolean(KEY_SMALLEST_FIRST, value) }
 
+    /** Stop before installing an app with tracking libraries the installed version did not have. */
+    var askOnTrackers: Boolean
+        get() = prefs.getBoolean(KEY_ASK_TRACKERS, false)
+        set(value) = prefs.edit { putBoolean(KEY_ASK_TRACKERS, value) }
+
+    /** Keep the version an update replaces, so it can be restored. */
+    var keepPreviousVersion: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_PREVIOUS, true)
+        set(value) = prefs.edit { putBoolean(KEY_KEEP_PREVIOUS, value) }
+
     /** The number of waiting updates on the launcher icon. */
     var iconBadge: Boolean
         get() = prefs.getBoolean(KEY_ICON_BADGE, true)
@@ -134,6 +144,8 @@ class AppSettings(context: Context) {
         private const val KEY_SMALLEST_FIRST = "smallest_first"
         private const val KEY_SOUND = "install_sound"
         private const val KEY_ICON_BADGE = "icon_badge"
+        private const val KEY_ASK_TRACKERS = "ask_on_trackers"
+        private const val KEY_KEEP_PREVIOUS = "keep_previous_version"
         private const val KEY_HAPTICS = "haptics"
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_COMPACT = "compact"

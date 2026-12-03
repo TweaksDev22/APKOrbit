@@ -93,6 +93,7 @@ class AppGraph(app: Application) {
     val backup = com.apkorbit.store.system.ApkBackup(app)
     val backups = com.apkorbit.store.system.BackupJobs(app, scope, backup)
     val rollback = com.apkorbit.store.install.RollbackStore(app)
+    val trackers = com.apkorbit.store.security.TrackerReports(app)
     val installs = InstallManager(
         context = app,
         scope = scope,
@@ -104,6 +105,7 @@ class AppGraph(app: Application) {
         events = packageEvents,
         local = local,
         rollback = rollback,
+        trackers = trackers,
     )
 
     /**

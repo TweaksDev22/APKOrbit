@@ -40,6 +40,7 @@ class InstallManager(
     private val events: com.apkorbit.store.data.device.PackageEvents,
     private val local: com.apkorbit.store.data.local.LocalStore,
     private val rollback: RollbackStore,
+    private val trackers: com.apkorbit.store.security.TrackerReports,
 ) {
     private data class Request(
         val packageName: String,
@@ -58,10 +59,65 @@ class InstallManager(
     private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
     val queue: StateFlow<List<QueueEntry>> = _queue.asStateFlow()
 
+    /** Waits that end by themselves when the device is back online (not paused by the user). */
+    private val waitingForNetwork = mutableSetOf<String>()
+    private val queueFile = File(context.filesDir, "queue.json")
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    @kotlinx.serialization.Serializable
+    internal data class Saved(
+        val packageName: String,
+        val versionCode: Long,
+        val offerType: Int,
+        val label: String,
+        val iconUrl: String,
+        val versionName: String,
+        val pausedByUser: Boolean = false,
+    )
+
     private val waiting = mutableListOf<Request>()
     private val running = mutableMapOf<String, Pair<Request, Job>>()
     private val paused = mutableMapOf<String, Request>()
     private val approvals = mutableMapOf<String, CompletableDeferred<Boolean>>()
+
+    init {
+        restore()
+        // Back online: continue whatever the lost connection stopped (the worker covers a dead process).
+        runCatching {
+            context.getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
+                object : android.net.ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: android.net.Network) { resumeWaitingForNetwork() }
+                },
+            )
+        }
+    }
+
+    /**
+     * Downloads that were running or waiting when APKOrbit was closed (or the phone restarted) come
+     * back paused-for-network, so they continue where they stopped; ones the user paused stay paused.
+     */
+    private fun restore() {
+        val saved = runCatching { json.decodeFromString<List<Saved>>(queueFile.readText()) }.getOrNull().orEmpty()
+        if (saved.isEmpty()) return
+        synchronized(this) {
+            saved.forEach {
+                paused[it.packageName] = Request(it.packageName, it.versionCode, it.offerType, it.label, it.iconUrl, it.versionName)
+                if (!it.pausedByUser) waitingForNetwork += it.packageName
+                _states.update { m -> m + (it.packageName to InstallState.Paused(null, waitingForNetwork = !it.pausedByUser)) }
+            }
+            publish()
+        }
+        if (waitingForNetwork.isNotEmpty()) ResumeDownloadsWorker.schedule(context)
+    }
+
+    /** Continues every download that stopped for want of a connection. Returns their jobs. */
+    @Synchronized
+    fun resumeWaitingForNetwork(): List<Job> = waitingForNetwork.toList().mapNotNull { pkg ->
+        waitingForNetwork.remove(pkg)
+        val r = paused[pkg] ?: return@mapNotNull null
+        resume(pkg)
+        r.done
+    }
 
     fun stateOf(packageName: String): InstallState = _states.value[packageName] ?: InstallState.Idle
 
@@ -99,6 +155,7 @@ class InstallManager(
     fun pause(packageName: String) {
         val (request, job) = running[packageName] ?: return
         val progress = (stateOf(packageName) as? InstallState.Downloading)?.progress
+        waitingForNetwork.remove(packageName)
         paused[packageName] = request
         job.cancel(PauseSignal())
         set(packageName, InstallState.Paused(progress))
@@ -107,6 +164,7 @@ class InstallManager(
 
     @Synchronized
     fun resume(packageName: String) {
+        waitingForNetwork.remove(packageName)
         val r = paused.remove(packageName) ?: return
         waiting.add(0, r.copy(done = r.done))
         set(packageName, InstallState.Queued)
@@ -119,6 +177,7 @@ class InstallManager(
         notifier.cancel(packageName)
         waiting.removeAll { (it.packageName == packageName).also { hit -> if (hit) it.done.complete() } }
         paused.remove(packageName)?.done?.complete()
+        waitingForNetwork.remove(packageName)
         approvals.remove(packageName)?.complete(false)
         running[packageName]?.second?.cancel()
         downloader.clear(packageName)
@@ -152,6 +211,19 @@ class InstallManager(
     private fun publish() {
         val all = running.values.map { it.first } + waiting + paused.values
         _queue.value = all.map { QueueEntry(it.packageName, it.label, it.iconUrl, it.versionName) }
+        persist(all)
+    }
+
+    /** The queue on disk, so a closed app or a restarted phone does not lose it. */
+    private fun persist(all: List<Request>) {
+        runCatching {
+            if (all.isEmpty()) { queueFile.delete(); return }
+            val saved = all.map {
+                Saved(it.packageName, it.versionCode, it.offerType, it.label, it.iconUrl, it.versionName,
+                    pausedByUser = it.packageName in paused && it.packageName !in waitingForNetwork)
+            }
+            queueFile.writeText(json.encodeToString(saved))
+        }
     }
 
     private suspend fun run(r: Request) {
@@ -198,11 +270,16 @@ class InstallManager(
             }
             fetched = downloader.lastFetchedBytes
 
-            if (updating) {
-                checkSignature(pkg, local)
-                askAboutNewPermissions(r, local)
-                rollback.save(pkg)
+            val settings = com.apkorbit.store.data.settings.AppSettings(context)
+            if (updating) checkSignature(pkg, local)
+            val found = runCatching { trackers.scan(pkg, r.versionCode, local) }.getOrDefault(emptyList())
+            val newTrackers = if (!settings.askOnTrackers || found.isEmpty()) emptyList() else {
+                // For an update, only libraries the installed version did not already have.
+                val before = if (updating) runCatching { trackers.scanInstalled(pkg) }.getOrNull().orEmpty() else emptyList()
+                (found - before.toSet()).map { it.name }
             }
+            askBeforeInstalling(r, if (updating) newDangerousPermissions(pkg, local) else emptyList(), newTrackers)
+            if (updating && settings.keepPreviousVersion) rollback.save(pkg)
 
             set(pkg, InstallState.Installing)
             notifier.progress(pkg, r.label, null, installing = true, update = updating, icon = icon)
@@ -254,6 +331,18 @@ class InstallManager(
             }
             throw e
         } catch (e: Exception) {
+            if (isNetworkError(e)) {
+                // The connection dropped: keep what was fetched and continue once online again.
+                val progress = (stateOf(pkg) as? InstallState.Downloading)?.progress
+                synchronized(this) {
+                    paused[pkg] = r
+                    waitingForNetwork += pkg
+                    set(pkg, InstallState.Paused(progress, waitingForNetwork = true))
+                }
+                notifier.cancel(pkg)
+                ResumeDownloadsWorker.schedule(context)
+                return
+            }
             set(pkg, InstallState.Failed(e.message ?: e.toString()))
             notifier.failed(pkg, r.label, e.message ?: e.toString())
             history(success = false, error = e.message ?: e.toString())
@@ -280,14 +369,13 @@ class InstallManager(
         MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
-    /** Pauses the update while the user decides about sensitive permissions it adds. */
-    private suspend fun askAboutNewPermissions(r: Request, apks: List<File>) {
-        val added = newDangerousPermissions(r.packageName, apks)
-        if (added.isEmpty()) return
+    /** Waits while the user decides about sensitive permissions an update adds, or trackers found. */
+    private suspend fun askBeforeInstalling(r: Request, added: List<String>, trackers: List<String>) {
+        if (added.isEmpty() && trackers.isEmpty()) return
         val answer = CompletableDeferred<Boolean>()
         approvals[r.packageName] = answer
-        set(r.packageName, InstallState.NeedsApproval(added))
-        notifier.needsApproval(r.packageName, r.label, added.size)
+        set(r.packageName, InstallState.NeedsApproval(added, trackers))
+        notifier.needsApproval(r.packageName, r.label, added.size, trackers.size)
         if (!answer.await()) throw Declined()
     }
 
@@ -366,7 +454,26 @@ class InstallManager(
     )
     private class Declined : Exception("declined")
 
-    private companion object {
+    internal companion object {
         const val MAX_PARALLEL = 2
+
+        /**
+         * A lost or failing connection (worth retrying when online), as opposed to an answer from
+         * the server or a broken file, which would only fail again.
+         */
+        fun isNetworkError(e: Throwable): Boolean = generateSequence(e) { it.cause.takeIf { c -> c !== it } }.take(8).any { t ->
+            when (t) {
+                is CancellationException -> false
+                is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException,
+                is java.net.SocketException, is javax.net.ssl.SSLException, is java.io.EOFException,
+                is java.net.NoRouteToHostException -> true
+                is java.io.InterruptedIOException -> true // OkHttp's call timeout
+                is java.io.IOException -> t.message.orEmpty().let { m ->
+                    listOf("unexpected end of stream", "stream was reset", "connection reset", "connection abort", "network is unreachable")
+                        .any { it in m.lowercase() }
+                }
+                else -> false
+            }
+        }
     }
 }

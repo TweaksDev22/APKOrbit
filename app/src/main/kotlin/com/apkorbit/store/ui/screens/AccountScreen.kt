@@ -47,6 +47,7 @@ import com.apkorbit.store.ui.theme.ThemeState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
@@ -190,6 +191,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow(Icons.Rounded.Sort, stringResource(R.string.settings_smallest_first), stringResource(R.string.settings_smallest_first_body), smallest) {
                     smallest = it; g.settings.smallestFirst = it
                 }
+                Divider()
+                var askTrackers by remember { mutableStateOf(g.settings.askOnTrackers) }
+                ToggleRow(Icons.Rounded.Shield, stringResource(R.string.settings_ask_trackers), stringResource(R.string.settings_ask_trackers_body), askTrackers) {
+                    askTrackers = it; g.settings.askOnTrackers = it
+                }
+                Divider()
+                PreviousVersionsRow()
                 BackgroundRow()
                 CacheRow()
             }
@@ -290,6 +298,35 @@ private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
 }
 
 private enum class Sheet { THEME, LANGUAGE }
+
+/** Keep the version each update replaces (to go back to it), with the space it takes and a way to free it. */
+@Composable
+private fun PreviousVersionsRow() {
+    val g = graph
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var keep by remember { mutableStateOf(g.settings.keepPreviousVersion) }
+    var size by remember { mutableStateOf<Long?>(null) }
+    fun measure() = scope.launch { size = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { g.rollback.totalBytes() } }
+    LaunchedEffect(Unit) { measure() }
+    ToggleRow(
+        Icons.Rounded.History,
+        stringResource(R.string.settings_keep_previous),
+        stringResource(R.string.settings_keep_previous_body, size?.let { com.apkorbit.store.ui.components.formatBytes(it) } ?: "…"),
+        keep,
+    ) { keep = it; g.settings.keepPreviousVersion = it }
+    if ((size ?: 0) > 0) {
+        Text(
+            stringResource(R.string.settings_keep_previous_clear),
+            style = MaterialTheme.typography.labelLarge, color = OrbitColors.Teal,
+            modifier = Modifier.padding(start = 54.dp, bottom = 10.dp).clickable {
+                scope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { g.rollback.deleteAll() }
+                    measure()
+                }
+            }.padding(vertical = 4.dp),
+        )
+    }
+}
 
 /** Temporary files (images, offline copies, leftovers) with their size and a button to clear them. */
 @Composable

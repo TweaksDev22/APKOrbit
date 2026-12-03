@@ -355,6 +355,9 @@ private fun Details(
             }
         }
 
+        // Tracking libraries inside the installed copy, found on the device
+        if (vm.installedVersion != null) TrackersCard(vm.packageName, vm.installedVersion)
+
         // Installed app facts and Android's own settings for it
         if (vm.installedVersion != null) {
             vm.appInfo?.let { info -> InstalledInfoCard(info, vm.packageName) }
@@ -501,11 +504,17 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
         )
         InstallState.Installing -> OrbitProgressBar(null, stringResource(R.string.details_installing), null, null)
         InstallState.Queued -> OrbitProgressBar(null, stringResource(R.string.downloads_queued), null, vm::cancel)
-        is InstallState.Paused -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GhostButton(stringResource(R.string.details_cancel), vm::cancel, Modifier.weight(1f))
-            GlowButton(stringResource(R.string.downloads_resume), vm::resume, Modifier.weight(1f))
+        is InstallState.Paused -> Column {
+            if (install.waitingForNetwork) {
+                Text(stringResource(R.string.downloads_waiting_network_body), color = OrbitColors.TextDim, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostButton(stringResource(R.string.details_cancel), vm::cancel, Modifier.weight(1f))
+                GlowButton(stringResource(R.string.downloads_resume), vm::resume, Modifier.weight(1f))
+            }
         }
-        is InstallState.NeedsApproval -> PermissionApproval(vm.packageName, install.newPermissions)
+        is InstallState.NeedsApproval -> PermissionApproval(vm.packageName, install.newPermissions, install.trackers)
         else -> Column {
             if (install is InstallState.Failed) {
                 Text(stringResource(R.string.details_failed, install.message), color = OrbitColors.Danger, style = MaterialTheme.typography.bodyMedium)
@@ -674,5 +683,44 @@ private fun SpaceHelp(vm: DetailsViewModel) {
                 }) { Text(stringResource(R.string.details_uninstall), color = OrbitColors.Danger) }
             }
         }
+    }
+}
+
+/** The known trackers in the installed copy of an app, scanned on the device. */
+@Composable
+private fun TrackersCard(packageName: String, version: Any?) {
+    val g = graph
+    var found by remember(packageName, version) { mutableStateOf<List<com.apkorbit.store.security.TrackerScanner.Tracker>?>(null) }
+    var failed by remember(packageName, version) { mutableStateOf(false) }
+    LaunchedEffect(packageName, version) {
+        val result = runCatching { g.trackers.scanInstalled(packageName) }.getOrNull()
+        if (result == null) failed = true else found = result
+    }
+    if (failed) return
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
+        val list = found
+        Text(
+            if (list.isNullOrEmpty()) stringResource(R.string.trackers_title) else stringResource(R.string.trackers_title_count, list.size),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        when {
+            list == null -> Text(stringResource(R.string.trackers_scanning), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            list.isEmpty() -> Text(stringResource(R.string.trackers_none), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Teal)
+            else -> list.groupBy { it.kind }.forEach { (kind, items) ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(when (kind) {
+                        com.apkorbit.store.security.TrackerScanner.Kind.ADS -> R.string.trackers_kind_ads
+                        com.apkorbit.store.security.TrackerScanner.Kind.ANALYTICS -> R.string.trackers_kind_analytics
+                        com.apkorbit.store.security.TrackerScanner.Kind.CRASH -> R.string.trackers_kind_crash
+                        com.apkorbit.store.security.TrackerScanner.Kind.SOCIAL -> R.string.trackers_kind_social
+                    }),
+                    style = MaterialTheme.typography.labelLarge, color = OrbitColors.Star,
+                )
+                items.forEach { Text("• ${it.name}", style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.trackers_note), style = MaterialTheme.typography.bodySmall, color = OrbitColors.TextDim)
     }
 }

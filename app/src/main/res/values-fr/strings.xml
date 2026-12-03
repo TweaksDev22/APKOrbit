@@ -299,4 +299,23 @@
     <string name="crash_copy">Copier</string>
     <string name="crash_continue">Continuer</string>
     <string name="crash_copied">Copié</string>
+    <string name="downloads_waiting_network">En attente d\'internet</string>
+    <string name="downloads_waiting_network_body">La connexion a été perdue. Le téléchargement reprendra là où il s\'est arrêté dès votre retour en ligne.</string>
+    <string name="trackers_notif_body">Elle contient %1$d traceurs</string>
+    <string name="trackers_ask_title">Traceurs détectés</string>
+    <string name="trackers_ask_body">Ces bibliothèques de suivi ou de publicité ont été trouvées dans le téléchargement :</string>
+    <string name="trackers_title">Traceurs</string>
+    <string name="trackers_title_count">Traceurs (%1$d)</string>
+    <string name="trackers_scanning">Analyse…</string>
+    <string name="trackers_none">Aucun traceur connu</string>
+    <string name="trackers_kind_ads">Publicité</string>
+    <string name="trackers_kind_analytics">Statistiques</string>
+    <string name="trackers_kind_crash">Rapports de plantage</string>
+    <string name="trackers_kind_social">Connexion et partage</string>
+    <string name="trackers_note">Analysé sur votre téléphone. Seules les bibliothèques connues sont détectées.</string>
+    <string name="settings_ask_trackers">Demander avant d\'installer des traceurs</string>
+    <string name="settings_ask_trackers_body">S\'arrêter avant d\'installer une app ou une mise à jour contenant de nouveaux traceurs</string>
+    <string name="settings_keep_previous">Garder les versions précédentes</string>
+    <string name="settings_keep_previous_body">Pour revenir en arrière après une mise à jour · %1$s utilisés</string>
+    <string name="settings_keep_previous_clear">Supprimer les versions gardées</string>
 </resources>

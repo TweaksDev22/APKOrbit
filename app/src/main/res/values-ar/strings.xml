@@ -316,4 +316,23 @@
     <string name="crash_copy">نسخ</string>
     <string name="crash_continue">متابعة</string>
     <string name="crash_copied">تم النسخ</string>
+    <string name="downloads_waiting_network">بانتظار الإنترنت</string>
+    <string name="downloads_waiting_network_body">انقطع الاتصال. سيكمل التنزيل من حيث توقف عند عودة الإنترنت.</string>
+    <string name="trackers_notif_body">فيه %1$d من مكتبات التتبّع</string>
+    <string name="trackers_ask_title">فيه متتبّعات</string>
+    <string name="trackers_ask_body">لقينا مكتبات التتبّع أو الإعلانات هذي في الملف اللي تنزّل:</string>
+    <string name="trackers_title">المتتبّعات</string>
+    <string name="trackers_title_count">المتتبّعات (%1$d)</string>
+    <string name="trackers_scanning">جاري الفحص…</string>
+    <string name="trackers_none">ما فيه متتبّعات معروفة</string>
+    <string name="trackers_kind_ads">إعلانات</string>
+    <string name="trackers_kind_analytics">تحليلات وتتبّع</string>
+    <string name="trackers_kind_crash">تقارير الأعطال</string>
+    <string name="trackers_kind_social">تسجيل الدخول والمشاركة</string>
+    <string name="trackers_note">الفحص يتم على جوالك، ويكشف المكتبات المعروفة فقط.</string>
+    <string name="settings_ask_trackers">اسألني قبل تثبيت المتتبّعات</string>
+    <string name="settings_ask_trackers_body">يوقف قبل تثبيت تطبيق أو تحديث فيه مكتبات تتبّع جديدة</string>
+    <string name="settings_keep_previous">الاحتفاظ بالنسخ السابقة</string>
+    <string name="settings_keep_previous_body">عشان ترجع لها بعد أي تحديث · المساحة: %1$s</string>
+    <string name="settings_keep_previous_clear">حذف النسخ المحفوظة</string>
 </resources>

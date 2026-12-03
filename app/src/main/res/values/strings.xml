@@ -300,4 +300,23 @@
     <string name="crash_copy">Copy</string>
     <string name="crash_continue">Continue</string>
     <string name="crash_copied">Copied</string>
+    <string name="downloads_waiting_network">Waiting for internet</string>
+    <string name="downloads_waiting_network_body">The connection dropped. It will continue from where it stopped once you\'re back online.</string>
+    <string name="trackers_notif_body">It contains %1$d tracking libraries</string>
+    <string name="trackers_ask_title">Trackers found</string>
+    <string name="trackers_ask_body">These tracking or advertising libraries were found in the download:</string>
+    <string name="trackers_title">Trackers</string>
+    <string name="trackers_title_count">Trackers (%1$d)</string>
+    <string name="trackers_scanning">Scanning…</string>
+    <string name="trackers_none">No known trackers found</string>
+    <string name="trackers_kind_ads">Advertising</string>
+    <string name="trackers_kind_analytics">Analytics</string>
+    <string name="trackers_kind_crash">Crash reporting</string>
+    <string name="trackers_kind_social">Sign-in and sharing</string>
+    <string name="trackers_note">Scanned on your phone. Only known libraries are detected.</string>
+    <string name="settings_ask_trackers">Ask before installing trackers</string>
+    <string name="settings_ask_trackers_body">Stop before installing an app, or an update, with tracking libraries it didn\'t have</string>
+    <string name="settings_keep_previous">Keep previous versions</string>
+    <string name="settings_keep_previous_body">So you can go back after an update · %1$s used</string>
+    <string name="settings_keep_previous_clear">Delete saved versions</string>
 </resources>

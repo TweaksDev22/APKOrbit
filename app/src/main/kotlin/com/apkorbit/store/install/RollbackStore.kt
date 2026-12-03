@@ -36,6 +36,13 @@ class RollbackStore(private val context: Context) {
         return Saved(meta.getOrElse(0) { "" }, meta.getOrNull(1)?.toLongOrNull() ?: 0, apks, apks.sumOf { it.length() })
     }
 
+    /** Space used by all saved versions. */
+    fun totalBytes(): Long = root.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+
+    fun deleteAll() {
+        root.deleteRecursively()
+    }
+
     fun delete(packageName: String) {
         File(root, packageName).deleteRecursively()
     }

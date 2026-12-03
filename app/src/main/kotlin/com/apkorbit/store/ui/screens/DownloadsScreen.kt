@@ -103,7 +103,7 @@ private fun QueueCard(entry: QueueEntry, state: InstallState, onApp: (String) ->
             }
             is InstallState.NeedsApproval -> {
                 Spacer(Modifier.height(10.dp))
-                PermissionApproval(entry.packageName, state.newPermissions)
+                PermissionApproval(entry.packageName, state.newPermissions, state.trackers)
             }
             else -> Unit
         }
@@ -115,8 +115,8 @@ private fun statusText(state: InstallState): String = when (state) {
     InstallState.Queued -> stringResource(R.string.downloads_queued)
     InstallState.Resolving -> stringResource(R.string.details_resolving)
     is InstallState.Downloading -> stringResource(R.string.downloads_downloading)
-    is InstallState.Paused -> stringResource(R.string.downloads_paused)
-    is InstallState.NeedsApproval -> stringResource(R.string.perm_title)
+    is InstallState.Paused -> stringResource(if (state.waitingForNetwork) R.string.downloads_waiting_network else R.string.downloads_paused)
+    is InstallState.NeedsApproval -> stringResource(if (state.newPermissions.isEmpty()) R.string.trackers_ask_title else R.string.perm_title)
     InstallState.Installing -> stringResource(R.string.details_installing)
     InstallState.Installed -> "✓"
     is InstallState.Failed -> state.message
@@ -125,16 +125,25 @@ private fun statusText(state: InstallState): String = when (state) {
 
 /** The new sensitive permissions an update asks for, with Allow / Don't update. */
 @Composable
-fun PermissionApproval(packageName: String, permissions: List<String>) {
+fun PermissionApproval(packageName: String, permissions: List<String>, trackers: List<String> = emptyList()) {
     val g = graph
     val pm = androidx.compose.ui.platform.LocalContext.current.packageManager
     Column(Modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium).padding(12.dp)) {
-        Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Star)
-        Text(stringResource(R.string.perm_body), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
-        Spacer(Modifier.height(6.dp))
-        permissions.forEach { name ->
-            val label = runCatching { pm.getPermissionInfo(name, 0).loadLabel(pm).toString() }.getOrDefault(name.substringAfterLast('.'))
-            Text("• " + label.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
+        if (permissions.isNotEmpty()) {
+            Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Star)
+            Text(stringResource(R.string.perm_body), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            Spacer(Modifier.height(6.dp))
+            permissions.forEach { name ->
+                val label = runCatching { pm.getPermissionInfo(name, 0).loadLabel(pm).toString() }.getOrDefault(name.substringAfterLast('.'))
+                Text("• " + label.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (trackers.isNotEmpty()) {
+            if (permissions.isNotEmpty()) Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.trackers_ask_title), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Star)
+            Text(stringResource(R.string.trackers_ask_body), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            Spacer(Modifier.height(6.dp))
+            trackers.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

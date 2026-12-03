@@ -299,4 +299,23 @@
     <string name="crash_copy">Copiar</string>
     <string name="crash_continue">Continuar</string>
     <string name="crash_copied">Copiado</string>
+    <string name="downloads_waiting_network">Esperando conexión</string>
+    <string name="downloads_waiting_network_body">Se perdió la conexión. Continuará donde se quedó cuando vuelvas a estar en línea.</string>
+    <string name="trackers_notif_body">Contiene %1$d rastreadores</string>
+    <string name="trackers_ask_title">Rastreadores encontrados</string>
+    <string name="trackers_ask_body">Se encontraron estas bibliotecas de seguimiento o publicidad en la descarga:</string>
+    <string name="trackers_title">Rastreadores</string>
+    <string name="trackers_title_count">Rastreadores (%1$d)</string>
+    <string name="trackers_scanning">Analizando…</string>
+    <string name="trackers_none">No se encontraron rastreadores conocidos</string>
+    <string name="trackers_kind_ads">Publicidad</string>
+    <string name="trackers_kind_analytics">Analítica</string>
+    <string name="trackers_kind_crash">Informes de fallos</string>
+    <string name="trackers_kind_social">Inicio de sesión y compartir</string>
+    <string name="trackers_note">Analizado en tu teléfono. Solo se detectan bibliotecas conocidas.</string>
+    <string name="settings_ask_trackers">Preguntar antes de instalar rastreadores</string>
+    <string name="settings_ask_trackers_body">Detenerse antes de instalar una app o actualización con rastreadores nuevos</string>
+    <string name="settings_keep_previous">Guardar versiones anteriores</string>
+    <string name="settings_keep_previous_body">Para volver atrás tras una actualización · %1$s usados</string>
+    <string name="settings_keep_previous_clear">Borrar versiones guardadas</string>
 </resources>

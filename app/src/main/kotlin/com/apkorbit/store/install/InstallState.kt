@@ -17,9 +17,17 @@ sealed interface InstallState {
         /** Seconds left at the current speed, or null while unknown. */
         val secondsLeft: Long? get() = if (bytesPerSecond > 0 && totalBytes > 0) (totalBytes - downloadedBytes) / bytesPerSecond else null
     }
-    data class Paused(val progress: Float?) : InstallState
+    /**
+     * Stopped part-way. [waitingForNetwork]: the connection dropped (or the app was closed), and it
+     * continues on its own once the device is online again; otherwise the user paused it.
+     */
+    data class Paused(val progress: Float?, val waitingForNetwork: Boolean = false) : InstallState
     /** The update asks for sensitive permissions the installed version did not have. */
-    data class NeedsApproval(val newPermissions: List<String>) : InstallState
+    data class NeedsApproval(
+        val newPermissions: List<String>,
+        /** Tracking libraries found in the download (only when the user asked to be told). */
+        val trackers: List<String> = emptyList(),
+    ) : InstallState
     data object Installing : InstallState
     data object Installed : InstallState
     data class Failed(

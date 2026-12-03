@@ -183,11 +183,14 @@ class Notifier(appContext: Context) {
             )
     }
 
-    fun needsApproval(packageName: String, label: String, count: Int) = post(packageName.hashCode()) {
+    fun needsApproval(packageName: String, label: String, count: Int, trackers: Int = 0) = post(packageName.hashCode()) {
         themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
             .setSmallIcon(R.drawable.ic_notif_orbit)
             .setContentTitle(context.getString(R.string.perm_notif_title, label))
-            .setContentText(context.getString(R.string.perm_notif_body, count))
+            .setContentText(
+                if (count > 0) context.getString(R.string.perm_notif_body, count)
+                else context.getString(R.string.trackers_notif_body, trackers),
+            )
             .setAutoCancel(true)
             .setContentIntent(open(packageName))
     }
