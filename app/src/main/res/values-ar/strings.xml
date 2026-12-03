@@ -311,7 +311,8 @@
     <string name="self_update_bad_signer">التحديث اللي نزل مو موقّع من مطوّر APKOrbit. انحذف وما تثبّت.</string>
     <string name="security_obscured">فيه تطبيق ثاني يرسم فوق الشاشة، فانمنعت الضغطة لحمايتك. سكّر التطبيق وجرّب مرة ثانية.</string>
     <string name="crash_title">توقف APKOrbit بشكل مفاجئ</string>
-    <string name="crash_body">هذا سبب المشكلة. اضغط نسخ وأرسله للمطوّر، ثم متابعة.</string>
+    <string name="crash_body">هذا سبب المشكلة. اضغط إبلاغ ليفتح على GitHub جاهزاً للإرسال حتى يتم إصلاحه، ثم متابعة.</string>
+    <string name="crash_report">إبلاغ على GitHub</string>
     <string name="crash_copy">نسخ</string>
     <string name="crash_continue">متابعة</string>
     <string name="crash_copied">تم النسخ</string>

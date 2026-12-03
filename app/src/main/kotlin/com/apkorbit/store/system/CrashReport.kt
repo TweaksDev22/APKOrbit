@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.view.Gravity
 import android.widget.Button
@@ -57,6 +58,35 @@ object CrashReport {
         return true
     }
 
+    /**
+     * A new GitHub issue on the bug form, filled in with the error, for the person to look over
+     * and submit with their own account. Nothing is sent without them. Titles start with
+     * "[Crash]" so these reports can be found and fixed. Long traces are cut to keep the link
+     * within what browsers and GitHub accept.
+     */
+    internal fun issueUrl(report: String, version: String): Uri {
+        val lines = report.lines()
+        val device = lines.firstOrNull().orEmpty()
+        val trace = lines.drop(1).dropWhile { it.isBlank() || it.startsWith("Thread:") }
+        val cause = trace.firstOrNull { it.isNotBlank() }.orEmpty().take(90)
+        val body = buildString {
+            lines.getOrNull(1)?.takeIf { it.startsWith("Thread:") }?.let { append(it).append("\n\n") }
+            append("```\n")
+            append(trace.take(MAX_LINES).joinToString("\n").take(MAX_CHARS))
+            append("\n```")
+        }
+        return Uri.parse("https://github.com/${SelfUpdate.REPO}/issues/new").buildUpon()
+            .appendQueryParameter("template", "bug_report.yml")
+            .appendQueryParameter("title", "[Crash] $version: $cause")
+            .appendQueryParameter("version", version)
+            .appendQueryParameter("device", device)
+            .appendQueryParameter("what", body)
+            .build()
+    }
+
+    private const val MAX_LINES = 45
+    private const val MAX_CHARS = 3500
+
     /** Shows the saved error instead of the app, once. Returns false when there is none. */
     fun showIfPending(activity: Activity): Boolean {
         if (!pending(activity)) return false
@@ -91,6 +121,18 @@ object CrashReport {
             })
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         val buttons = LinearLayout(activity).apply { gravity = Gravity.END; setPadding(0, pad, 0, 0) }
+        // Full width above the other two: the main action, and its label is the longest.
+        root.addView(Button(activity).apply {
+            setText(com.apkorbit.store.R.string.crash_report)
+            setOnClickListener {
+                val open = Intent(Intent.ACTION_VIEW, issueUrl(text, currentVersion(activity).orEmpty()))
+                if (runCatching { activity.startActivity(open) }.isFailure) {
+                    // No browser: copying is the next best thing.
+                    activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("APKOrbit crash", text))
+                    Toast.makeText(activity, com.apkorbit.store.R.string.crash_copied, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         buttons.addView(Button(activity).apply {
             setText(com.apkorbit.store.R.string.crash_copy)
             setOnClickListener {

@@ -294,7 +294,8 @@
     <string name="self_update_bad_signer">La mise à jour téléchargée n\'est pas signée par le développeur d\'APKOrbit. Elle a été supprimée sans être installée.</string>
     <string name="security_obscured">Une autre app s\'affiche par-dessus l\'écran : ce geste a été bloqué pour votre sécurité. Fermez-la et réessayez.</string>
     <string name="crash_title">APKOrbit s\'est arrêté</string>
-    <string name="crash_body">Voici l\'erreur. Touchez Copier et envoyez-la au développeur, puis Continuer.</string>
+    <string name="crash_body">Voici l\'erreur. Touchez Signaler pour l\'ouvrir sur GitHub, prête à envoyer, afin qu\'elle soit corrigée. Puis Continuer.</string>
+    <string name="crash_report">Signaler sur GitHub</string>
     <string name="crash_copy">Copier</string>
     <string name="crash_continue">Continuer</string>
     <string name="crash_copied">Copié</string>

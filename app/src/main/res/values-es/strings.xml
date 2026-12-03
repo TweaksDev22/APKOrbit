@@ -294,7 +294,8 @@
     <string name="self_update_bad_signer">La actualización descargada no está firmada por el desarrollador de APKOrbit. Se eliminó sin instalarse.</string>
     <string name="security_obscured">Otra app se muestra sobre la pantalla, así que este toque se bloqueó por seguridad. Ciérrala e inténtalo de nuevo.</string>
     <string name="crash_title">APKOrbit se detuvo</string>
-    <string name="crash_body">Este es el error. Toca Copiar y envíalo al desarrollador, luego Continuar.</string>
+    <string name="crash_body">Este es el error. Toca Informar para abrirlo en GitHub, listo para enviar, y que se corrija. Luego Continuar.</string>
+    <string name="crash_report">Informar en GitHub</string>
     <string name="crash_copy">Copiar</string>
     <string name="crash_continue">Continuar</string>
     <string name="crash_copied">Copiado</string>

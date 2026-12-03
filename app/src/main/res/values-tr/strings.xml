@@ -294,7 +294,8 @@
     <string name="self_update_bad_signer">İndirilen güncelleme APKOrbit geliştiricisi tarafından imzalanmamış. Silindi ve yüklenmedi.</string>
     <string name="security_obscured">Başka bir uygulama ekranın üzerinde çiziyor, bu dokunuş güvenliğiniz için engellendi. O uygulamayı kapatıp tekrar deneyin.</string>
     <string name="crash_title">APKOrbit beklenmedik şekilde durdu</string>
-    <string name="crash_body">Sorun bu. Kopyala\'ya dokunup geliştiriciye gönderin, sonra Devam.</string>
+    <string name="crash_body">Sorun bu. Bildir\'e dokunun, GitHub\'da gönderilmeye hazır açılır ve düzeltilebilir. Sonra Devam.</string>
+    <string name="crash_report">GitHub\'da bildir</string>
     <string name="crash_copy">Kopyala</string>
     <string name="crash_continue">Devam</string>
     <string name="crash_copied">Kopyalandı</string>
