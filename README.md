@@ -99,13 +99,20 @@ Highlights:
 ### Install and update
 - **Download queue:** two downloads at a time, the rest in order. Pause, resume (it continues
   where it stopped), move to the top, or cancel.
+- **Survives lost connections:** when the internet drops, a download waits instead of failing
+  and continues where it stopped once you're back online. The queue is saved, so closing the
+  app or restarting the phone doesn't lose it.
 - **Parallel segmented downloads:** files of 12 MB or more come down over 4 connections, and
   each segment's progress is saved for resume.
 - **Delta updates:** Play's `GZIPPED_BSDIFF` patches (`ENDSLEY/BSDIFF43`) are applied to the
   installed APK, then the result is SHA-256 verified. Any failure falls back to a full download.
 - **Security checks before every update:** see
   [Updates and security checks](#updates-and-security-checks).
-- **Rollback** to the version before the last update.
+- **Rollback** to the version before the last update. Saved versions can be turned off, and
+  their space freed, in Settings.
+- **Tracker scanner:** each installed app's page lists the known advertising, analytics and
+  crash-reporting libraries inside it, found on the device from its code. Optionally, APKOrbit
+  stops before installing an app or update that adds trackers.
 - **Ignore an update**, or stop updates for an app; ignored updates can be restored.
 - **Smallest updates first** for "Update all".
 - **Background auto-updates**, with an optional Wi-Fi-only mode. They use a foreground service
@@ -218,6 +225,8 @@ Every download and update goes through these checks:
 - **Integrity:** every file is checked against the SHA-256 (or SHA-1) that Google Play sends.
 - **Signature:** an update must be signed with the same certificate as the installed app.
   Otherwise it is refused.
+- **Trackers (optional):** with "Ask before installing trackers" on, a download with tracking
+  libraries the installed version didn't have waits for your OK.
 - **New sensitive permissions:** if an update asks for new *dangerous* permissions (location,
   camera, SMS, …), it pauses and lists them until you allow or decline. In the background you
   get a notification.
