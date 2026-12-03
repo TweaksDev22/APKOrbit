@@ -18,7 +18,8 @@ class CrashReportTest {
     @Test
     fun savedCrashIsShownInsteadOfTheApp() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        File(context.filesDir, "last_crash.txt").writeText("java.lang.IllegalStateException: boom")
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        File(context.filesDir, "last_crash.txt").writeText("APKOrbit $version · test\njava.lang.IllegalStateException: boom")
         assertTrue(CrashReport.pending(context))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -33,7 +34,15 @@ class CrashReportTest {
                 assertTrue(all.any { it == "نسخ" }, all.toString())
             }
         }
-        File(context.filesDir, "last_crash.txt").delete()
+        // Shown once: already gone, even though no button was pressed.
         assertFalse(CrashReport.pending(context))
+    }
+
+    @Test
+    fun reportFromAnOlderVersionIsDropped() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        File(context.filesDir, "last_crash.txt").writeText("APKOrbit 0.0.1 · old\nboom")
+        assertFalse(CrashReport.pending(context))
+        assertFalse(File(context.filesDir, "last_crash.txt").exists())
     }
 }

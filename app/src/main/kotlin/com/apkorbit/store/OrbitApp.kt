@@ -64,7 +64,7 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
         com.apkorbit.store.system.LauncherBadge.refresh(this)
         graph.refreshActiveAccount()
         // Is there a newer APKOrbit on GitHub? (quietly; shown in Settings and as a notification)
-        graph.scope.launch { runCatching { graph.selfUpdate.check() }.getOrNull()?.let { graph.notifier.selfUpdate(it.version) } }
+        graph.scope.launch { runCatching { graph.selfUpdate.check()?.let { graph.notifier.selfUpdate(it.version) } } }
     }
 }
 

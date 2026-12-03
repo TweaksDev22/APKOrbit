@@ -29,7 +29,7 @@ object CrashReport {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             // Keep the first error: later ones (e.g. a widget while start-up is skipped) only follow from it.
             if (!file(app).exists()) runCatching {
-                val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
+                val version = currentVersion(app)
                 file(app).writeText(
                     "APKOrbit $version · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
                         "${Build.MANUFACTURER} ${Build.MODEL}\nThread: ${thread.name}\n\n" + error.stackTraceToString(),
@@ -39,13 +39,31 @@ object CrashReport {
         }
     }
 
-    fun pending(context: Context) = file(context).exists()
+    private fun currentVersion(context: Context) =
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
 
-    /** Shows the saved error instead of the app. Returns false when there is none. */
-    fun showIfPending(activity: Activity): Boolean {
-        val f = file(activity)
+    /**
+     * A report from this version is waiting. One left by an older version (the app was updated
+     * since) is dropped without being shown: whatever it was about may well be fixed.
+     */
+    fun pending(context: Context): Boolean {
+        val f = file(context)
         if (!f.exists()) return false
+        val first = runCatching { f.useLines { it.firstOrNull() } }.getOrNull().orEmpty()
+        if (!first.startsWith("APKOrbit ${currentVersion(context)} ")) {
+            f.delete()
+            return false
+        }
+        return true
+    }
+
+    /** Shows the saved error instead of the app, once. Returns false when there is none. */
+    fun showIfPending(activity: Activity): Boolean {
+        if (!pending(activity)) return false
+        val f = file(activity)
         val text = runCatching { f.readText() }.getOrDefault("")
+        // Shown once: closing this screen any way (even without a button) won't bring it back.
+        f.delete()
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -83,14 +101,26 @@ object CrashReport {
         buttons.addView(Button(activity).apply {
             setText(com.apkorbit.store.R.string.crash_continue)
             setOnClickListener {
-                f.delete()
                 // Start fresh: the normal start-up was skipped while the report waited.
                 activity.startActivity(Intent(activity, activity.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                Runtime.getRuntime().exit(0)
+                android.os.Process.killProcess(android.os.Process.myPid())
             }
         })
         root.addView(buttons)
         activity.setContentView(root)
+        // The app's start-up was skipped for this screen: leaving it any other way than Continue
+        // ends this half-started session, so the next launch starts normally.
+        activity.application.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityStopped(a: Activity) {
+                if (a === activity && !a.isChangingConfigurations) android.os.Process.killProcess(android.os.Process.myPid())
+            }
+            override fun onActivityCreated(a: Activity, b: android.os.Bundle?) = Unit
+            override fun onActivityStarted(a: Activity) = Unit
+            override fun onActivityResumed(a: Activity) = Unit
+            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivitySaveInstanceState(a: Activity, b: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: Activity) = Unit
+        })
         return true
     }
 }
