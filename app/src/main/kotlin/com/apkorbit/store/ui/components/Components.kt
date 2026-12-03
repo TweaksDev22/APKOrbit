@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,8 +111,9 @@ fun AppIcon(url: String, size: Dp, modifier: Modifier = Modifier) {
 @Composable
 fun RatingLabel(rating: Float, modifier: Modifier = Modifier) {
     if (rating <= 0f) return
+    val text = remember(rating) { String.format(Locale.US, "%.1f", rating) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(String.format(Locale.US, "%.1f", rating), style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = OrbitColors.TextDim)
         Spacer(Modifier.width(2.dp))
         Icon(Icons.Rounded.Star, null, tint = OrbitColors.Star, modifier = Modifier.size(13.dp))
     }

@@ -194,7 +194,7 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
                 Message(stringResource(R.string.search_start))
             } else {
                 LazyColumn(contentPadding = bottom) {
-                    items(vm.suggestions) { s ->
+                    items(vm.suggestions, key = { it }) { s ->
                         Row(
                             Modifier.fillMaxWidth().clickable { focusManager.clearFocus(); vm.submit(s) }.padding(horizontal = 24.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,

@@ -1,6 +1,7 @@
 package com.apkorbit.store
 
 import android.app.Application
+import coil3.request.crossfade
 import com.apkorbit.store.billing.PurchaseBridge
 import com.apkorbit.store.data.accounts.AccountStore
 import com.apkorbit.store.data.device.InstalledApps
@@ -27,6 +28,8 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
     /** Icons and screenshots: 25% of memory plus 256 MB on disk, so scrolling back is instant. */
     override fun newImageLoader(context: coil3.PlatformContext): coil3.ImageLoader =
         coil3.ImageLoader.Builder(context)
+            // Fade images in instead of letting them pop; a cache hit shows instantly (skips the fade).
+            .crossfade(200)
             .memoryCache { coil3.memory.MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
             .diskCache {
                 coil3.disk.DiskCache.Builder()

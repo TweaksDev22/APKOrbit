@@ -261,7 +261,7 @@ fun ReviewsScreen(packageName: String, onBack: () -> Unit) {
                     ReviewFilter.POSITIVE to R.string.reviews_positive, ReviewFilter.CRITICAL to R.string.reviews_critical,
                 )
                 LazyRow(contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ReviewFilter.entries) { f -> FilterChip(stringResource(names.getValue(f)), f == vm.filter) { vm.select(f) } }
+                    items(ReviewFilter.entries, key = { it.name }) { f -> FilterChip(stringResource(names.getValue(f)), f == vm.filter) { vm.select(f) } }
                 }
             }
             when (val s = vm.state) {

@@ -405,7 +405,7 @@ private fun Details(
             val metered by com.apkorbit.store.system.NetworkState.metered.collectAsState()
             viewing?.let { com.apkorbit.store.ui.components.ScreenshotViewer(app.screenshots, it) { viewing = null } }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(app.screenshots.size) { index ->
+                items(app.screenshots.size, key = { app.screenshots[it] }) { index ->
                     val url = app.screenshots[index]
                     AsyncImage(
                         model = com.apkorbit.store.ui.components.playImage(url, if (metered) 420 else 660, byHeight = true),

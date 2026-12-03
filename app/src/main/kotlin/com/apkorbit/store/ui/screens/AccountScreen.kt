@@ -599,7 +599,7 @@ private fun ThemePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) 
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(ThemeChoice.entries.size) { i ->
+        items(ThemeChoice.entries.size, key = { ThemeChoice.entries[it].name }) { i ->
             val choice = ThemeChoice.entries[i]
             val p = choice.palette
             val isSelected = choice == selected
