@@ -202,6 +202,8 @@
     <string name="perm_body">هذا التحديث يطلب أذونات لم تكن في نسختك الحالية:</string>
     <string name="perm_allow">حدّث على أي حال</string>
     <string name="perm_decline">لا تحدّث</string>
+    <string name="perm_allow_install">ثبّت على أي حال</string>
+    <string name="perm_decline_install">لا تثبّت</string>
     <string name="perm_notif_title">تحديث %1$s يحتاج موافقتك</string>
     <string name="perm_notif_body">يطلب %1$d أذونات حساسة جديدة</string>
     <string name="signature_mismatch">توقيع التحديث لا يطابق التطبيق المثبّت، فأوقفنا التثبيت لحمايتك.</string>

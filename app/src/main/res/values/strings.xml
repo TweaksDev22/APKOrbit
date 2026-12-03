@@ -186,6 +186,8 @@
     <string name="perm_body">This update asks for permissions your current version didn\'t have:</string>
     <string name="perm_allow">Update anyway</string>
     <string name="perm_decline">Don\'t update</string>
+    <string name="perm_allow_install">Install anyway</string>
+    <string name="perm_decline_install">Don\'t install</string>
     <string name="perm_notif_title">%1$s update needs your OK</string>
     <string name="perm_notif_body">It asks for %1$d new sensitive permissions</string>
     <string name="signature_mismatch">The update\'s signature doesn\'t match the installed app, so it was stopped to protect you.</string>

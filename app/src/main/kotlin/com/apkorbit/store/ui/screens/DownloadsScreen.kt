@@ -128,6 +128,8 @@ private fun statusText(state: InstallState): String = when (state) {
 fun PermissionApproval(packageName: String, permissions: List<String>, trackers: List<String> = emptyList()) {
     val g = graph
     val pm = androidx.compose.ui.platform.LocalContext.current.packageManager
+    // A fresh install and an update ask the same question; only the verb on the buttons differs.
+    val isUpdate = androidx.compose.runtime.remember(packageName) { g.installedApps.isInstalled(packageName) }
     Column(Modifier.fillMaxWidth().glass(MaterialTheme.shapes.medium).padding(12.dp)) {
         if (permissions.isNotEmpty()) {
             Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Star)
@@ -147,8 +149,8 @@ fun PermissionApproval(packageName: String, permissions: List<String>, trackers:
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GhostButton(stringResource(R.string.perm_decline), { g.installs.approve(packageName, false) }, Modifier.weight(1f))
-            GlowButton(stringResource(R.string.perm_allow), { g.installs.approve(packageName, true) }, Modifier.weight(1f))
+            GhostButton(stringResource(if (isUpdate) R.string.perm_decline else R.string.perm_decline_install), { g.installs.approve(packageName, false) }, Modifier.weight(1f))
+            GlowButton(stringResource(if (isUpdate) R.string.perm_allow else R.string.perm_allow_install), { g.installs.approve(packageName, true) }, Modifier.weight(1f))
         }
     }
 }

@@ -22,8 +22,8 @@ android {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 31
-        versionName = "0.20.0"
+        versionCode = 32
+        versionName = "0.20.1"
     }
 
     // One stable key for every build, so each new APK installs over the last one.

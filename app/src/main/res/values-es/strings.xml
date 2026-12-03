@@ -185,6 +185,8 @@
     <string name="perm_body">Esta actualización pide permisos que tu versión actual no tenía:</string>
     <string name="perm_allow">Actualizar de todos modos</string>
     <string name="perm_decline">No actualizar</string>
+    <string name="perm_allow_install">Instalar de todos modos</string>
+    <string name="perm_decline_install">No instalar</string>
     <string name="perm_notif_title">La actualización de %1$s necesita tu permiso</string>
     <string name="perm_notif_body">Pide %1$d permisos sensibles nuevos</string>
     <string name="signature_mismatch">La firma de la actualización no coincide con la app instalada; se detuvo para protegerte.</string>

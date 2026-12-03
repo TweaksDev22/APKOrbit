@@ -185,6 +185,8 @@
     <string name="perm_body">Cette mise à jour demande des autorisations absentes de votre version :</string>
     <string name="perm_allow">Mettre à jour quand même</string>
     <string name="perm_decline">Ne pas mettre à jour</string>
+    <string name="perm_allow_install">Installer quand même</string>
+    <string name="perm_decline_install">Ne pas installer</string>
     <string name="perm_notif_title">La mise à jour de %1$s attend votre accord</string>
     <string name="perm_notif_body">Elle demande %1$d nouvelles autorisations sensibles</string>
     <string name="signature_mismatch">La signature de la mise à jour ne correspond pas à l\'appli installée : installation bloquée pour vous protéger.</string>

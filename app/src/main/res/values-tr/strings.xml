@@ -185,6 +185,8 @@
     <string name="perm_body">Bu güncelleme mevcut sürümünüzde olmayan izinler istiyor:</string>
     <string name="perm_allow">Yine de güncelle</string>
     <string name="perm_decline">Güncelleme</string>
+    <string name="perm_allow_install">Yine de yükle</string>
+    <string name="perm_decline_install">Yükleme</string>
     <string name="perm_notif_title">%1$s güncellemesi onayınızı bekliyor</string>
     <string name="perm_notif_body">%1$d yeni hassas izin istiyor</string>
     <string name="signature_mismatch">Güncellemenin imzası yüklü uygulamayla eşleşmiyor; sizi korumak için durduruldu.</string>
