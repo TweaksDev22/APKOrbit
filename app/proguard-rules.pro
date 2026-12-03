@@ -18,6 +18,11 @@
 
 # Background work is created by class name.
 -keep class * extends androidx.work.ListenableWorker { <init>(...); }
+# WorkManager's database is created by Room through reflection (Class.forName + no-arg
+# constructor). Without this, 0.17.0-test1/2 crashed at start: NoSuchMethodException
+# WorkDatabase_Impl.<init>. Input mergers are created by class name too.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
 
 # Found through META-INF/services: keep the services and their implementations, so the files
 # stay in the APK and are read the normal way (Dispatchers.Main; Coil's network image loader).
