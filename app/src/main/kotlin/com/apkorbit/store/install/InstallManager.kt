@@ -78,7 +78,9 @@ class InstallManager(
     private val waiting = mutableListOf<Request>()
     private val running = mutableMapOf<String, Pair<Request, Job>>()
     private val paused = mutableMapOf<String, Request>()
-    private val approvals = mutableMapOf<String, CompletableDeferred<Boolean>>()
+    // Written from the install coroutine (Dispatchers.Default) and read/removed from the UI thread
+    // (approve) and under lock (cancel), so it must be thread-safe.
+    private val approvals = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
     init {
         restore()
