@@ -95,7 +95,39 @@ enum class ThemeChoice(val palette: Palette) {
 /** The active theme. Reading it inside composition recomposes the app when it changes. */
 object ThemeState {
     var choice by mutableStateOf(ThemeChoice.ORBIT)
-    val palette: Palette get() = choice.palette
+
+    /**
+     * When set (Material You, Android 12+), its colors win over [choice]; the chosen theme still
+     * drives the launcher icon and is the fallback when dynamic color is off. Null = off.
+     */
+    var dynamic: Palette? by mutableStateOf(null)
+
+    val palette: Palette get() = dynamic ?: choice.palette
+}
+
+/**
+ * A [Palette] built from the device wallpaper's colors (Material You), in the app's signature dark
+ * glass style. Null below Android 12, where the system has no dynamic scheme. The glass overlays
+ * are the shared dark-theme values, so the fade and rim match the other dark themes.
+ */
+fun dynamicPalette(context: android.content.Context): Palette? {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return null
+    val s = androidx.compose.material3.dynamicDarkColorScheme(context)
+    return Palette(
+        night = s.background,
+        deep = s.surfaceContainer,
+        stroke = s.outlineVariant,
+        primary = s.primary,
+        secondary = s.tertiary,
+        tertiary = s.secondary,
+        text = s.onBackground,
+        textDim = s.onSurfaceVariant,
+        onAccent = s.onPrimary,
+        bar = s.surface.copy(alpha = 0.88f),
+        glassTop = Color(0x21FFFFFF), glassBottom = Color(0x0DFFFFFF),
+        rimTop = Color(0x61FFFFFF), rimBottom = Color(0x0FFFFFFF),
+        isLight = false,
+    )
 }
 
 /** Text size and layout density chosen in Settings; reading them recomposes the app. */

@@ -338,4 +338,23 @@
     <string name="privacy_no_trackers">Bilinen izleyici yok</string>
     <string name="privacy_trackers_n">%1$d izleyici</string>
     <string name="privacy_perms_n">%1$d hassas izin</string>
+    <string name="details_version_code">Sürüm kodu</string>
+    <string name="open_in_play">Google Play\'de aç</string>
+    <string name="search_filter_all">Tümü</string>
+    <string name="search_filter_free">Ücretsiz</string>
+    <string name="search_filter_paid">Ücretli</string>
+    <string name="search_filter_rating">Puan</string>
+    <string name="search_filter_rating_value">%s+ ★</string>
+    <string name="search_filter_empty">Filtrelere uyan sonuç yok.</string>
+    <string name="settings_dynamic_color">Dinamik renk</string>
+    <string name="settings_dynamic_color_body">Renkleri duvar kâğıdından al (Android 12+).</string>
+    <string name="my_apps_search_hint">Uygulamalarında ara</string>
+    <string name="sort_az">A–Z sırala</string>
+    <string name="sort_za">Z–A sırala</string>
+    <string name="export_list">Listeyi dışa aktar</string>
+    <string name="import_list">Liste içe aktar</string>
+    <string name="export_done">%d uygulama dışa aktarıldı.</string>
+    <string name="import_queued">%d uygulama yüklemeye eklendi.</string>
+    <string name="import_none">İçe aktarılacak yeni bir şey yok.</string>
+    <string name="updates_total_size">Toplam boyut: %s</string>
 </resources>

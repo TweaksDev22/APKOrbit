@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapVert
 import com.apkorbit.store.ui.theme.glass
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.remember
@@ -71,6 +73,10 @@ import kotlinx.coroutines.withContext
 
 /** An installed app with its Play name and icon when Play knows it. */
 typealias Listed = Pair<InstalledApps.LocalApp, AppSummary?>
+
+/** One line of an exported app list, for moving a set of apps to another device. */
+@kotlinx.serialization.Serializable
+private data class ExportEntry(val packageName: String, val name: String)
 
 class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
     var updates by mutableStateOf<UiState<List<AppUpdate>>>(UiState.Loading)
@@ -195,6 +201,43 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
         viewModelScope.launch { library = load { app.store.library() } }
     }
 
+    /** Writes the device's app list (package + name) as JSON to [uri], for moving to another device. */
+    fun exportList(uri: android.net.Uri, context: android.content.Context) = viewModelScope.launch {
+        val count = withContext(Dispatchers.IO) {
+            val list = app.installedApps.deviceApps().map { ExportEntry(it.packageName, it.label) }
+            runCatching {
+                val text = kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(ExportEntry.serializer()), list,
+                )
+                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+            }
+            list.size
+        }
+        restoreMessage = context.getString(R.string.export_done, count)
+    }
+
+    /** Reads an exported list from [uri] and queues installs for the apps not already on this device. */
+    fun importList(uri: android.net.Uri, context: android.content.Context) = viewModelScope.launch {
+        val entries = withContext(Dispatchers.IO) {
+            runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return@runCatching emptyList()
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                    .decodeFromString(kotlinx.serialization.builtins.ListSerializer(ExportEntry.serializer()), text)
+            }.getOrDefault(emptyList())
+        }
+        var queued = 0
+        entries.filterNot { app.installedApps.isInstalled(it.packageName) }.forEach { e ->
+            runCatching {
+                val d = app.store.details(e.packageName)
+                if (d.installable && d.versionCode > 0) {
+                    app.installs.install(e.packageName, d.versionCode, d.offerType, d.summary.name, d.summary.iconUrl, d.versionName)
+                    queued++
+                }
+            }
+        }
+        restoreMessage = if (queued == 0) context.getString(R.string.import_none) else context.getString(R.string.import_queued, queued)
+    }
+
     private fun applyIgnored() {
         val (show, hidden) = app.local.partition(allUpdates)
         updates = UiState.Ready(show)
@@ -303,7 +346,18 @@ fun MyAppsScreen(
                         { picker.launch(arrayOf("application/vnd.android.package-archive", "application/zip", "application/octet-stream")) },
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
-                    vm.restoreMessage?.let { Text(it, color = OrbitColors.Teal, modifier = Modifier.padding(horizontal = 20.dp)) }
+                    // Move a whole set of apps to another device: export the list here, import it there.
+                    val exportPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+                    ) { uri -> if (uri != null) vm.exportList(uri, context) }
+                    val importPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    ) { uri -> if (uri != null) vm.importList(uri, context) }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        GhostButton(stringResource(R.string.export_list), { exportPicker.launch("apkorbit-apps.json") }, Modifier.weight(1f))
+                        GhostButton(stringResource(R.string.import_list), { importPicker.launch(arrayOf("application/json")) }, Modifier.weight(1f))
+                    }
+                    vm.restoreMessage?.let { Text(it, color = OrbitColors.Teal, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
                     LaunchedEffect(Unit) { vm.loadOthers() }
                     // Apps another store installed: one tap to let APKOrbit look after them.
                     if (vm.others.isNotEmpty()) {
@@ -381,6 +435,15 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
                         modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp),
                         enabled = selected.isNotEmpty(),
                     )
+                    val totalBytes = s.data.filter { it.app.packageName in selected }.sumOf { it.downloadBytes }
+                    if (totalBytes > 0) {
+                        Text(
+                            stringResource(R.string.updates_total_size, formatBytes(totalBytes)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OrbitColors.TextDim,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                        )
+                    }
                 }
                 items(s.data, key = { it.app.packageName }) { u ->
                     UpdateRow(
@@ -524,9 +587,38 @@ private fun InstalledTab(
         is UiState.Error -> Scrollable { ErrorMessage(state.error, onRetry, Modifier.fillMaxWidth().padding(top = 80.dp)) }
         is UiState.Ready -> if (state.data.isEmpty()) {
             Scrollable { Message(stringResource(empty), Modifier.fillMaxWidth().padding(top = 80.dp)) }
-        } else {
+        } else Column(Modifier.fillMaxSize()) {
+            var query by remember { mutableStateOf("") }
+            var asc by remember { mutableStateOf(true) }
+            fun nameOf(it: Listed) = it.second?.name ?: it.first.label
+            val shown = remember(state.data, query, asc) {
+                state.data.filter { query.isBlank() || nameOf(it).contains(query, true) || it.first.packageName.contains(query, true) }
+                    .sortedBy { nameOf(it).lowercase() }
+                    .let { if (asc) it else it.asReversed() }
+            }
+            // Search and A–Z / Z–A sort for the list.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.my_apps_search_hint)) },
+                    leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, null) },
+                    singleLine = true,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = com.apkorbit.store.ui.theme.Glass.FieldFocused,
+                        unfocusedContainerColor = com.apkorbit.store.ui.theme.Glass.Field,
+                        focusedBorderColor = OrbitColors.Teal,
+                        unfocusedBorderColor = OrbitColors.Stroke,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.IconButton(onClick = { asc = !asc }) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.SwapVert, stringResource(if (asc) R.string.sort_az else R.string.sort_za), tint = OrbitColors.Teal)
+                }
+            }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-                items(state.data, key = { it.first.packageName }) { (local, play) ->
+                items(shown, key = { it.first.packageName }) { (local, play) ->
                     val selecting = !selected.isNullOrEmpty()
                     val isSelected = selected?.contains(local.packageName) == true
                     // Long-press starts selecting; then taps toggle.

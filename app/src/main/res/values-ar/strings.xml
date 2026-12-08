@@ -355,4 +355,23 @@
     <string name="privacy_no_trackers">بلا متتبّعات معروفة</string>
     <string name="privacy_trackers_n">%1$d متتبّع</string>
     <string name="privacy_perms_n">%1$d صلاحية حساسة</string>
+    <string name="details_version_code">رقم الإصدار</string>
+    <string name="open_in_play">فتح في Google Play</string>
+    <string name="search_filter_all">الكل</string>
+    <string name="search_filter_free">مجاني</string>
+    <string name="search_filter_paid">مدفوع</string>
+    <string name="search_filter_rating">التقييم</string>
+    <string name="search_filter_rating_value">%s+ ★</string>
+    <string name="search_filter_empty">لا نتائج تطابق المرشّحات.</string>
+    <string name="settings_dynamic_color">لون ديناميكي</string>
+    <string name="settings_dynamic_color_body">خذ الألوان من خلفية جهازك (أندرويد 12+).</string>
+    <string name="my_apps_search_hint">ابحث في تطبيقاتك</string>
+    <string name="sort_az">ترتيب أ–ي</string>
+    <string name="sort_za">ترتيب ي–أ</string>
+    <string name="export_list">تصدير القائمة</string>
+    <string name="import_list">استيراد قائمة</string>
+    <string name="export_done">تم تصدير %d تطبيق.</string>
+    <string name="import_queued">تمت إضافة %d تطبيق للتثبيت.</string>
+    <string name="import_none">لا جديد للاستيراد.</string>
+    <string name="updates_total_size">الحجم الإجمالي: %s</string>
 </resources>

@@ -93,6 +93,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_THEMED_ICON, true)
         set(value) = prefs.edit { putBoolean(KEY_THEMED_ICON, value) }
 
+    /** Take the app's colors from the device wallpaper (Material You, Android 12+). */
+    var dynamicColor: Boolean
+        get() = prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
+        set(value) = prefs.edit { putBoolean(KEY_DYNAMIC_COLOR, value) }
+
     /** Install updates by themselves in the background. */
     var autoUpdate: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE, false)
@@ -150,6 +155,7 @@ class AppSettings(context: Context) {
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_COMPACT = "compact"
         private const val KEY_THEMED_ICON = "themed_icon"
+        private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_AUTO_UPDATE_WIFI = "auto_update_wifi"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
 

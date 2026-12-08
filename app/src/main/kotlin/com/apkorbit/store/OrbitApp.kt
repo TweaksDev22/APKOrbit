@@ -64,6 +64,7 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
         graph = AppGraph(this)
         // Only what the first frame needs runs on the main thread here.
         ThemeState.choice = graph.settings.theme
+        ThemeState.dynamic = if (graph.settings.dynamicColor) com.apkorbit.store.ui.theme.dynamicPalette(this) else null
         com.apkorbit.store.ui.theme.DisplayState.apply(graph.settings.textScale, graph.settings.compact)
         com.apkorbit.store.system.NetworkState.start(this)
         com.apkorbit.store.system.Feedback.hapticsOn = graph.settings.haptics

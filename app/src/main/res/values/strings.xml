@@ -339,4 +339,23 @@
     <string name="privacy_no_trackers">No known trackers</string>
     <string name="privacy_trackers_n">%1$d trackers</string>
     <string name="privacy_perms_n">%1$d sensitive permissions</string>
+    <string name="details_version_code">Version code</string>
+    <string name="open_in_play">Open in Google Play</string>
+    <string name="search_filter_all">All</string>
+    <string name="search_filter_free">Free</string>
+    <string name="search_filter_paid">Paid</string>
+    <string name="search_filter_rating">Rating</string>
+    <string name="search_filter_rating_value">%s+ ★</string>
+    <string name="search_filter_empty">No results match the filters.</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_body">Take colors from your wallpaper (Android 12+).</string>
+    <string name="my_apps_search_hint">Search your apps</string>
+    <string name="sort_az">Sort A–Z</string>
+    <string name="sort_za">Sort Z–A</string>
+    <string name="export_list">Export list</string>
+    <string name="import_list">Import list</string>
+    <string name="export_done">Exported %d apps.</string>
+    <string name="import_queued">Queued %d apps to install.</string>
+    <string name="import_none">Nothing new to import.</string>
+    <string name="updates_total_size">Total size: %s</string>
 </resources>

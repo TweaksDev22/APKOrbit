@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -67,6 +68,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+enum class PriceFilter { ALL, FREE, PAID }
+
 class SearchViewModel(private val app: AppGraph) : ViewModel() {
     var query by mutableStateOf("")
         private set
@@ -79,6 +82,18 @@ class SearchViewModel(private val app: AppGraph) : ViewModel() {
         private set
     var hasMore by mutableStateOf(false)
         private set
+
+    /** Result filters, applied to the loaded pages on the device. */
+    var price by mutableStateOf(PriceFilter.ALL)
+        private set
+    var minRating by mutableStateOf(0f)
+        private set
+    fun choosePrice(p: PriceFilter) { price = p }
+    /** Off -> 4.0+ -> 4.5+ -> off. */
+    fun cycleRating() { minRating = when (minRating) { 0f -> 4f; 4f -> 4.5f; else -> 0f } }
+    fun applyFilters(list: List<AppSummary>): List<AppSummary> = list.filter { a ->
+        (price == PriceFilter.ALL || (price == PriceFilter.FREE) == a.isFree) && a.rating >= minRating
+    }
 
     private var submitted = ""
     private var cursor: SearchCursor? = null
@@ -135,6 +150,26 @@ class SearchViewModel(private val app: AppGraph) : ViewModel() {
     }
 }
 
+/** Free/paid and minimum-rating filters for the loaded results. (Chip from BrowseScreens.) */
+@Composable
+private fun FilterRow(vm: SearchViewModel) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(stringResource(R.string.search_filter_all), vm.price == PriceFilter.ALL) { vm.choosePrice(PriceFilter.ALL) }
+        FilterChip(stringResource(R.string.search_filter_free), vm.price == PriceFilter.FREE) { vm.choosePrice(PriceFilter.FREE) }
+        FilterChip(stringResource(R.string.search_filter_paid), vm.price == PriceFilter.PAID) { vm.choosePrice(PriceFilter.PAID) }
+        Spacer(Modifier.weight(1f))
+        FilterChip(
+            if (vm.minRating <= 0f) stringResource(R.string.search_filter_rating)
+            else stringResource(R.string.search_filter_rating_value, String.format(java.util.Locale.US, "%.1f", vm.minRating)),
+            vm.minRating > 0f,
+        ) { vm.cycleRating() }
+    }
+}
+
 @Composable
 fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
     val g = graph
@@ -188,6 +223,7 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
         )
 
+        if (vm.results is UiState.Ready) FilterRow(vm)
         val bottom = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)
         when (val r = vm.results) {
             null -> if (vm.suggestions.isEmpty()) {
@@ -212,9 +248,11 @@ fun SearchScreen(onApp: (String) -> Unit, contentPadding: PaddingValues) {
             is UiState.Ready -> if (r.data.isEmpty()) {
                 Message(stringResource(R.string.search_empty, vm.query))
             } else {
+                val shown = vm.applyFilters(r.data)
                 val cols = com.apkorbit.store.ui.components.appRowColumns()
+                if (shown.isEmpty()) Message(stringResource(R.string.search_filter_empty))
                 LazyColumn(contentPadding = bottom) {
-                    adaptiveItems(r.data, cols, key = { it.packageName }) { _, app -> AppRow(app, onClick = { onApp(app.packageName) }) }
+                    adaptiveItems(shown, cols, key = { it.packageName }) { _, app -> AppRow(app, onClick = { onApp(app.packageName) }) }
                     if (vm.hasMore) item {
                         Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                             if (vm.loadingMore) Loading(Modifier) else TextButton(onClick = vm::loadMore) {

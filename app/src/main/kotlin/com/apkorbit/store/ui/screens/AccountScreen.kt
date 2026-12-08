@@ -258,6 +258,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                 g.settings.themedIcon = it
                 activity?.let { a -> com.apkorbit.store.system.IconSwitcher.request(a, if (it) ThemeState.choice else ThemeChoice.ORBIT) }
             }
+            // Material You: colors from the device wallpaper (Android 12+ only).
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                var dynamic by remember { mutableStateOf(g.settings.dynamicColor) }
+                ToggleRow(Icons.Rounded.Palette, stringResource(R.string.settings_dynamic_color), stringResource(R.string.settings_dynamic_color_body), dynamic) {
+                    dynamic = it
+                    g.settings.dynamicColor = it
+                    ThemeState.dynamic = if (it) com.apkorbit.store.ui.theme.dynamicPalette(g.appContext) else null
+                }
+            }
         }
         Sheet.LANGUAGE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.account_language)) {
             AppLanguage.entries.forEach { language ->

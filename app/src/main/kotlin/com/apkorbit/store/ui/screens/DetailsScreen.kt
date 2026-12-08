@@ -428,6 +428,7 @@ private fun Details(
             if (app.inAppPurchases) Chip(stringResource(R.string.details_iap))
         }
         InfoLine(stringResource(R.string.details_version), app.versionName)
+        if (app.versionCode > 0) InfoLine(stringResource(R.string.details_version_code), app.versionCode.toString())
         InfoLine(stringResource(R.string.details_updated), app.updatedOn)
         if (app.permissions.isNotEmpty()) {
             Section(stringResource(R.string.details_permissions, app.permissions.size), app.permissions.joinToString("\n") { it.substringAfterLast('.') }, collapsible = true)
@@ -648,6 +649,12 @@ private fun ShareSheet(app: AppDetails) {
             }, Modifier.weight(1f))
             GlowButton(stringResource(R.string.share_send), { share(context, app) }, Modifier.weight(1f))
         }
+        // Opens the app's page in Google Play (or a browser), straight from its share link.
+        GhostButton(stringResource(R.string.open_in_play), {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(app.shareUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }, Modifier.fillMaxWidth().padding(top = 10.dp))
     }
 }
 

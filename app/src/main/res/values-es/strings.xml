@@ -338,4 +338,23 @@
     <string name="privacy_no_trackers">Sin rastreadores conocidos</string>
     <string name="privacy_trackers_n">%1$d rastreadores</string>
     <string name="privacy_perms_n">%1$d permisos sensibles</string>
+    <string name="details_version_code">Código de versión</string>
+    <string name="open_in_play">Abrir en Google Play</string>
+    <string name="search_filter_all">Todo</string>
+    <string name="search_filter_free">Gratis</string>
+    <string name="search_filter_paid">De pago</string>
+    <string name="search_filter_rating">Valoración</string>
+    <string name="search_filter_rating_value">%s+ ★</string>
+    <string name="search_filter_empty">Ningún resultado coincide con los filtros.</string>
+    <string name="settings_dynamic_color">Color dinámico</string>
+    <string name="settings_dynamic_color_body">Tomar los colores de tu fondo de pantalla (Android 12+).</string>
+    <string name="my_apps_search_hint">Busca en tus apps</string>
+    <string name="sort_az">Ordenar A–Z</string>
+    <string name="sort_za">Ordenar Z–A</string>
+    <string name="export_list">Exportar lista</string>
+    <string name="import_list">Importar lista</string>
+    <string name="export_done">%d apps exportadas.</string>
+    <string name="import_queued">%d apps añadidas para instalar.</string>
+    <string name="import_none">Nada nuevo que importar.</string>
+    <string name="updates_total_size">Tamaño total: %s</string>
 </resources>
