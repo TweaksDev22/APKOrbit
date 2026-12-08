@@ -17,13 +17,15 @@ kotlin {
 android {
     namespace = "com.apkorbit.store"
     compileSdk = 37
+    // Compose 1.13.1 (compose-bom 2026.12.00) requires compileSdk >= 37.1.
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.apkorbit.store"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "0.20.4"
+        versionCode = 36
+        versionName = "0.20.5"
     }
 
     // One stable key for every build, so each new APK installs over the last one.
