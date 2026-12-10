@@ -617,7 +617,7 @@ private fun InstalledTab(
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.SwapVert, stringResource(if (asc) R.string.sort_az else R.string.sort_za), tint = OrbitColors.Teal)
                 }
             }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            LazyColumn(Modifier.weight(1f), contentPadding = padding) {
                 items(shown, key = { it.first.packageName }) { (local, play) ->
                     val selecting = !selected.isNullOrEmpty()
                     val isSelected = selected?.contains(local.packageName) == true
