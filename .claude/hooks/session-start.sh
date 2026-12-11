@@ -3,6 +3,11 @@
 # Claude Code cloud container. Idempotent and safe to run on every session start.
 set -euo pipefail
 
+# Async: the session starts immediately while this prepares the toolchain in the
+# background (first container ~1 min). A build/lint/test started before it
+# finishes may briefly miss the SDK platform or the pre-fetched dependencies.
+echo '{"async": true, "asyncTimeout": 600000}'
+
 cd "${CLAUDE_PROJECT_DIR:-.}"
 
 # --- Locate the Android SDK and make it discoverable to Gradle ---------------
