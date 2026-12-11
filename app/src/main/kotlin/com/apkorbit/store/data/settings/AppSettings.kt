@@ -98,6 +98,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
         set(value) = prefs.edit { putBoolean(KEY_DYNAMIC_COLOR, value) }
 
+    /** Remembered sort order for the My Apps lists (true = A–Z, false = Z–A). */
+    var myAppsSortAsc: Boolean
+        get() = prefs.getBoolean(KEY_MY_APPS_SORT_ASC, true)
+        set(value) = prefs.edit { putBoolean(KEY_MY_APPS_SORT_ASC, value) }
+
     /** Install updates by themselves in the background. */
     var autoUpdate: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE, false)
@@ -156,6 +161,7 @@ class AppSettings(context: Context) {
         private const val KEY_COMPACT = "compact"
         private const val KEY_THEMED_ICON = "themed_icon"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_MY_APPS_SORT_ASC = "my_apps_sort_asc"
         private const val KEY_AUTO_UPDATE_WIFI = "auto_update_wifi"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
 

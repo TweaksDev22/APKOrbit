@@ -588,8 +588,10 @@ private fun InstalledTab(
         is UiState.Ready -> if (state.data.isEmpty()) {
             Scrollable { Message(stringResource(empty), Modifier.fillMaxWidth().padding(top = 80.dp)) }
         } else Column(Modifier.fillMaxSize()) {
+            val g = graph
             var query by remember { mutableStateOf("") }
-            var asc by remember { mutableStateOf(true) }
+            // The sort order is remembered across sessions.
+            var asc by remember { mutableStateOf(g.settings.myAppsSortAsc) }
             fun nameOf(it: Listed) = it.second?.name ?: it.first.label
             val shown = remember(state.data, query, asc) {
                 state.data.filter { query.isBlank() || nameOf(it).contains(query, true) || it.first.packageName.contains(query, true) }
@@ -613,7 +615,7 @@ private fun InstalledTab(
                     ),
                     modifier = Modifier.weight(1f),
                 )
-                androidx.compose.material3.IconButton(onClick = { asc = !asc }) {
+                androidx.compose.material3.IconButton(onClick = { asc = !asc; g.settings.myAppsSortAsc = asc }) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.SwapVert, stringResource(if (asc) R.string.sort_az else R.string.sort_za), tint = OrbitColors.Teal)
                 }
             }
