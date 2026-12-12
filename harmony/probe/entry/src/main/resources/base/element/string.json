@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "OrbitProbe entry" },
+    { "name": "EntryAbility_desc", "value": "Probe the link between HarmonyOS and DroiTong" },
+    { "name": "EntryAbility_label", "value": "OrbitProbe" }
+  ]
+}
