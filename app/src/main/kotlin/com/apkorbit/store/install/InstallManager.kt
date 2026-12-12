@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -81,6 +83,14 @@ class InstallManager(
     // Written from the install coroutine (Dispatchers.Default) and read/removed from the UI thread
     // (approve) and under lock (cancel), so it must be thread-safe.
     private val approvals = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+    // Downloads may overlap (MAX_PARALLEL), but only one install runs at a time: two system
+    // confirmation dialogs at once collide on some devices (e.g. the EasyAbroad container), so the
+    // second install would stall. This serialises just the install step, not the download.
+    private val installLock = Mutex()
+
+    /** Runs [AppInstaller.install] one at a time; concurrent system confirmations collide otherwise. */
+    private suspend fun installSerialized(packageName: String, apks: List<File>): AppInstaller.Result =
+        installLock.withLock { installer.install(packageName, apks) }
 
     init {
         restore()
@@ -285,7 +295,7 @@ class InstallManager(
 
             set(pkg, InstallState.Installing)
             notifier.progress(pkg, r.label, null, installing = true, update = updating, icon = icon)
-            val result = installer.install(pkg, local)
+            val result = installSerialized(pkg, local)
             // Trust the device over the callback: if the new version is there, it worked.
             val landed = (installed.versionCode(pkg) ?: -1) >= r.versionCode
             if (landed || result is AppInstaller.Result.Success) {
@@ -398,7 +408,7 @@ class InstallManager(
     fun installLocal(packageName: String, apks: List<File>, label: String): Job = scope.launch {
         set(packageName, InstallState.Installing)
         notifier.progress(packageName, label, null, installing = true)
-        when (val result = installer.install(packageName, apks)) {
+        when (val result = installSerialized(packageName, apks)) {
             AppInstaller.Result.Success -> {
                 set(packageName, InstallState.Installed)
                 notifier.installed(packageName, label)
