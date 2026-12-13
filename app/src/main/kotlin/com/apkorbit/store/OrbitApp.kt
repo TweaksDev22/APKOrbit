@@ -94,6 +94,11 @@ class AppGraph(app: Application) {
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
+        // A segmented download opens several connections to one host, and a batch update runs more
+        // than one download at once. OkHttp's default cap of 5 per host would queue the rest, so the
+        // parallel segments never all run; raise it, and keep connections warm to reuse across files.
+        .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 })
+        .connectionPool(okhttp3.ConnectionPool(16, 5, TimeUnit.MINUTES))
         .build()
 
     val settings = AppSettings(app)

@@ -6,6 +6,7 @@ import java.security.MessageDigest
 import kotlin.random.Random
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -59,5 +60,44 @@ class DownloaderTest {
         val (bytes, hits) = download(ranges = false)
         assertContentEquals(data, bytes)
         assertEquals(listOf("bytes=0-0", "full"), hits)
+    }
+
+    /** Hash is now checked as the bytes land; a file that does not match the declared hash is refused. */
+    @Test
+    fun rejectsWrongChecksumOnSegmentedDownload() {
+        val hits = mutableListOf<String>()
+        server(ranges = true, hits).use { s ->
+            s.start()
+            val dir = File(System.getProperty("java.io.tmpdir"), "dl-" + System.nanoTime())
+            val bogus = "0".repeat(64)
+            val file = DownloadFile("base.apk", s.url("/app.apk").toString(), data.size.toLong(), bogus, "", DownloadFile.Kind.BASE)
+            assertFailsWith<java.io.IOException> {
+                runBlocking { Downloader(OkHttpClient(), dir).download("p", 1, listOf(file)) { _, _ -> } }
+            }
+            dir.deleteRecursively()
+        }
+    }
+
+    /** A file below the parallel threshold comes down on one stream (no probe), hashed inline. */
+    @Test
+    fun smallFilesUseOneStreamAndVerify() {
+        val small = Random(9).nextBytes(1 * 1024 * 1024 + 7)
+        val hits = mutableListOf<String>()
+        MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    hits += request.headers["Range"] ?: "full"
+                    return MockResponse.Builder().body(Buffer().write(small)).build()
+                }
+            }
+        }.use { s ->
+            s.start()
+            val dir = File(System.getProperty("java.io.tmpdir"), "dl-" + System.nanoTime())
+            val file = DownloadFile("base.apk", s.url("/app.apk").toString(), small.size.toLong(), sha256(small), "", DownloadFile.Kind.BASE)
+            val out = runBlocking { Downloader(OkHttpClient(), dir).download("p", 1, listOf(file)) { _, _ -> } }
+            assertContentEquals(small, out.single().readBytes())
+            assertEquals(listOf("full"), hits, "no range probe for a small file")
+            dir.deleteRecursively()
+        }
     }
 }

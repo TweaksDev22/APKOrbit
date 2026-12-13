@@ -5,6 +5,7 @@ import com.apkorbit.store.data.play.PatchBase
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -19,8 +20,18 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
     private companion object {
         /** Files at least this big are fetched in parallel segments. */
         const val SEGMENT_THRESHOLD = 12L * 1024 * 1024
-        const val SEGMENTS = 4
+        /** A dropped segment is retried this many times (with backoff) before the download fails. */
+        const val MAX_SEGMENT_RETRIES = 4
+
+        /** More connections for bigger files, where the extra setup pays off. */
+        fun segmentsFor(size: Long): Int = when {
+            size >= 200L * 1024 * 1024 -> 8
+            size >= 80L * 1024 * 1024 -> 6
+            else -> 4
+        }
     }
+
+    private class SegResult(val hash: String?)
 
     /** Bytes actually fetched by the last [download] (smaller than the files when patches were used). */
     var lastFetchedBytes = 0L
@@ -65,11 +76,18 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
             }
             val partial = File(dir, target.name + ".part")
             val progress = { n: Int -> synchronized(this@Downloader) { done += n; lastFetchedBytes += n; onProgress(done, total) } }
-            // Big files come down over several connections at once, when the server allows it.
-            val split = file.size >= SEGMENT_THRESHOLD && segmented(file.url, partial, file.size, progress) { already ->
-                synchronized(this@Downloader) { done += already; onProgress(done, total) }
-            }
-            if (!split) {
+            val algo = hashAlgorithm(file)
+            // Big files come down over several connections at once, when the server allows it. The
+            // hash is computed while the bytes land, so there is no separate read-and-check afterwards.
+            val seg = if (file.size >= SEGMENT_THRESHOLD) {
+                segmented(file.url, partial, file.size, algo, progress) { already ->
+                    synchronized(this@Downloader) { done += already; onProgress(done, total) }
+                }
+            } else null
+            // `computed` is the hash we worked out as the file came down; null means we must read it
+            // back to check (a resumed part-file whose earlier bytes we never hashed).
+            var computed: String? = seg?.hash
+            if (seg == null) {
                 // One connection; resumes a paused download where it stopped (HTTP 206).
                 val already = partial.takeIf { it.exists() }?.length() ?: 0L
                 val request = Request.Builder().url(file.url).apply { if (already > 0) header("Range", "bytes=$already-") }.build()
@@ -77,6 +95,8 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${file.name}")
                     val append = already > 0 && response.code == 206
                     if (append) synchronized(this@Downloader) { done += already; onProgress(done, total) }
+                    // Hash inline only for a fresh download; a resume is missing the earlier bytes.
+                    val digest = if (!append) algo?.let { MessageDigest.getInstance(it) } else null
                     response.body.byteStream().use { input ->
                         java.io.FileOutputStream(partial, append).use { output ->
                             val buffer = ByteArray(64 * 1024)
@@ -85,13 +105,16 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
                                 val n = input.read(buffer)
                                 if (n < 0) break
                                 output.write(buffer, 0, n)
+                                digest?.update(buffer, 0, n)
                                 progress(n)
                             }
                         }
                     }
+                    computed = digest?.digest()?.joinToString("") { "%02x".format(it) }
                 }
             }
-            if (!verify(partial, file)) {
+            val ok = if (computed != null) hashMatches(computed, file, algo) else verify(partial, file)
+            if (!ok) {
                 partial.delete()
                 throw IOException("Checksum mismatch for ${file.name}")
             }
@@ -101,64 +124,119 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
     }
 
     /**
-     * Downloads [url] into [partial] over [SEGMENTS] parallel ranged connections. Each segment's
-     * progress is saved beside the file, so a paused download resumes every segment where it
-     * stopped. Returns false (nothing written) when the server does not support ranges.
+     * Downloads [url] into [partial] over several parallel ranged connections (count from
+     * [segmentsFor]). Each segment's progress is saved beside the file, so a paused download resumes
+     * every segment where it stopped, and a segment that drops mid-way is retried on its own rather
+     * than failing the whole download. The file's hash is computed in order as each segment lands,
+     * so no second read is needed to check it. Returns null (nothing written) when the server does
+     * not support ranges; otherwise a [SegResult] carrying the computed hash (null when [algo] is).
      */
     private suspend fun segmented(
         url: String,
         partial: File,
         size: Long,
+        algo: String?,
         onBytes: (Int) -> Unit,
         onResumed: (Long) -> Unit,
-    ): Boolean = kotlinx.coroutines.coroutineScope {
+    ): SegResult? = kotlinx.coroutines.coroutineScope {
+        val segments = segmentsFor(size)
         val meta = File(partial.path + ".seg")
-        val chunk = size / SEGMENTS
-        val doneBySegment = LongArray(SEGMENTS)
+        val chunk = size / segments
+        val doneBySegment = LongArray(segments)
+        fun firstOf(i: Int) = i * chunk
+        fun lastOf(i: Int) = if (i == segments - 1) size - 1 else (i + 1) * chunk - 1
         if (meta.exists() && partial.length() == size) {
-            meta.readText().split(',').mapNotNull { it.toLongOrNull() }.forEachIndexed { i, v -> if (i < SEGMENTS) doneBySegment[i] = v }
+            meta.readText().split(',').mapNotNull { it.toLongOrNull() }.forEachIndexed { i, v -> if (i < segments) doneBySegment[i] = v }
             onResumed(doneBySegment.sum())
         } else {
             // Probe once: a server that ignores Range answers 200 and we fall back to one stream.
             val probe = http.newCall(Request.Builder().url(url).header("Range", "bytes=0-0").build()).execute()
             val ranged = probe.use { it.code == 206 }
-            if (!ranged) return@coroutineScope false
+            if (!ranged) return@coroutineScope null
             partial.delete()
             java.io.RandomAccessFile(partial, "rw").use { it.setLength(size) }
         }
         fun saveMeta() = synchronized(doneBySegment) { meta.writeText(doneBySegment.joinToString(",")) }
-        (0 until SEGMENTS).map { i ->
+        // Each segment signals here when its bytes are fully on disk, so the hasher can read them.
+        val landed = Array(segments) { CompletableDeferred<Unit>() }
+        val jobs = (0 until segments).map { i ->
             async(Dispatchers.IO) {
-                val first = i * chunk
-                val last = if (i == SEGMENTS - 1) size - 1 else (i + 1) * chunk - 1
-                val start = first + doneBySegment[i]
-                if (start > last) return@async
-                val request = Request.Builder().url(url).header("Range", "bytes=$start-$last").build()
-                http.newCall(request).execute().use { response ->
-                    if (response.code != 206) throw IOException("HTTP ${response.code} (segment ${i + 1})")
-                    java.io.RandomAccessFile(partial, "rw").use { raf ->
-                        raf.seek(start)
-                        val buffer = ByteArray(64 * 1024)
-                        var sinceSave = 0L
-                        response.body.byteStream().use { input ->
-                            while (true) {
-                                ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                raf.write(buffer, 0, n)
-                                synchronized(doneBySegment) { doneBySegment[i] += n }
-                                onBytes(n)
-                                sinceSave += n
-                                if (sinceSave >= 1_048_576) { saveMeta(); sinceSave = 0 }
+                try {
+                    retrying(MAX_SEGMENT_RETRIES) {
+                        val start = firstOf(i) + synchronized(doneBySegment) { doneBySegment[i] }
+                        val last = lastOf(i)
+                        if (start > last) return@retrying
+                        val request = Request.Builder().url(url).header("Range", "bytes=$start-$last").build()
+                        http.newCall(request).execute().use { response ->
+                            if (response.code != 206) throw IOException("HTTP ${response.code} (segment ${i + 1})")
+                            java.io.RandomAccessFile(partial, "rw").use { raf ->
+                                raf.seek(start)
+                                val buffer = ByteArray(64 * 1024)
+                                var sinceSave = 0L
+                                response.body.byteStream().use { input ->
+                                    while (true) {
+                                        ensureActive()
+                                        val n = input.read(buffer)
+                                        if (n < 0) break
+                                        raf.write(buffer, 0, n)
+                                        synchronized(doneBySegment) { doneBySegment[i] += n }
+                                        onBytes(n)
+                                        sinceSave += n
+                                        if (sinceSave >= 1_048_576) { saveMeta(); sinceSave = 0 }
+                                    }
+                                }
                             }
+                        }
+                        saveMeta()
+                    }
+                } finally {
+                    landed[i].complete(Unit)
+                }
+            }
+        }
+        // Hash each segment's region as soon as it lands, in order, so the work overlaps the download
+        // of the later segments instead of waiting for a full read at the end.
+        val hasher = algo?.let { a ->
+            async(Dispatchers.IO) {
+                val digest = MessageDigest.getInstance(a)
+                val buffer = ByteArray(64 * 1024)
+                for (i in 0 until segments) {
+                    landed[i].await()
+                    ensureActive()
+                    java.io.RandomAccessFile(partial, "r").use { raf ->
+                        raf.seek(firstOf(i))
+                        var remaining = lastOf(i) - firstOf(i) + 1
+                        while (remaining > 0) {
+                            val n = raf.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                            if (n < 0) break
+                            digest.update(buffer, 0, n)
+                            remaining -= n
                         }
                     }
                 }
-                saveMeta()
+                digest.digest().joinToString("") { "%02x".format(it) }
             }
-        }.awaitAll()
+        }
+        jobs.awaitAll() // a segment that fails after its retries throws here and cancels the hasher
+        val hash = hasher?.await()
         meta.delete()
-        true
+        SegResult(hash)
+    }
+
+    /** Runs [block], retrying on a network hiccup (not cancellation) with a short growing backoff. */
+    private suspend fun <T> retrying(times: Int, block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                attempt++
+                if (attempt >= times) throw e
+                kotlinx.coroutines.delay(500L * attempt)
+            }
+        }
     }
 
     private suspend fun fetch(url: String, to: File, onBytes: (Int) -> Unit) = withContext(Dispatchers.IO) {
@@ -186,6 +264,20 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
     private fun verify(f: File, expected: DownloadFile): Boolean = when {
         expected.sha256.isNotBlank() -> hash(f, "SHA-256").equals(expected.sha256.normalizedHex(), ignoreCase = true)
         expected.sha1.isNotBlank() -> hash(f, "SHA-1").equals(expected.sha1.normalizedHex(), ignoreCase = true)
+        else -> true
+    }
+
+    /** The digest Play gave us for [f], or null when it sent none (nothing to check against). */
+    private fun hashAlgorithm(f: DownloadFile): String? = when {
+        f.sha256.isNotBlank() -> "SHA-256"
+        f.sha1.isNotBlank() -> "SHA-1"
+        else -> null
+    }
+
+    /** True when [computed] (from [algo]) equals the hash Play declared, or there was none to check. */
+    private fun hashMatches(computed: String, expected: DownloadFile, algo: String?): Boolean = when (algo) {
+        "SHA-256" -> computed.equals(expected.sha256.normalizedHex(), ignoreCase = true)
+        "SHA-1" -> computed.equals(expected.sha1.normalizedHex(), ignoreCase = true)
         else -> true
     }
 
