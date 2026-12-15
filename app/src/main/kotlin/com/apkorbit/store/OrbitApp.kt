@@ -56,6 +56,10 @@ class OrbitApp : Application(), androidx.work.Configuration.Provider, coil3.Sing
 
     override fun onCreate() {
         super.onCreate()
+        // Know when a real window is on screen, so an install that needs the user can pick between
+        // the system dialog and a notification (a running download's foreground service would
+        // otherwise make us look foreground even with no window visible).
+        com.apkorbit.store.system.ForegroundState.register(this)
         // In debug builds, make accidental disk or network work on the main thread loud, so a
         // slow-start regression is caught while developing instead of on a user's phone.
         if (BuildConfig.DEBUG) enableStrictMode()

@@ -143,15 +143,17 @@ class InstallResultReceiver : BroadcastReceiver() {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
                 confirm ?: return
-                // From the background Android blocks activity starts: ask through a notification.
-                val info = android.app.ActivityManager.RunningAppProcessInfo()
-                android.app.ActivityManager.getMyMemoryState(info)
-                val foreground = info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
                 val pkg = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME).orEmpty()
-                if (foreground) {
-                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } else {
-                    (context.applicationContext as com.apkorbit.store.OrbitApp).graph.notifier.confirmInstall(pkg, confirm)
+                // Always leave a tappable confirmation notification, so the prompt is never lost if the
+                // system dialog does not surface — some containers (e.g. the EasyAbroad layer on
+                // HarmonyOS) refuse to show a second install dialog while our own window is up, which
+                // left the rest of a batch update stuck until the app was closed.
+                (context.applicationContext as com.apkorbit.store.OrbitApp).graph.notifier.confirmInstall(pkg, confirm)
+                // When a real window is on screen, also pop the dialog straight away (nicer than making
+                // the user reach for the notification). A running download's foreground service keeps
+                // process importance high even with no window, so ask the activity tracker, not it.
+                if (com.apkorbit.store.system.ForegroundState.hasVisibleActivity) {
+                    runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             }
             PackageInstaller.STATUS_SUCCESS ->
