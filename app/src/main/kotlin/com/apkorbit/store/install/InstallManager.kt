@@ -90,7 +90,14 @@ class InstallManager(
 
     /** Runs [AppInstaller.install] one at a time; concurrent system confirmations collide otherwise. */
     private suspend fun installSerialized(packageName: String, apks: List<File>): AppInstaller.Result =
-        installLock.withLock { installer.install(packageName, apks) }
+        installLock.withLock {
+            val result = installer.install(packageName, apks)
+            // Breathe before the next queued install opens its own confirmation. On the EasyAbroad
+            // container, back-to-back install prompts get swallowed and only reappear — all at once —
+            // when the app is reopened; a short settle lets the system installer reset between them.
+            kotlinx.coroutines.delay(INSTALL_SETTLE_MS)
+            result
+        }
 
     init {
         restore()
@@ -468,6 +475,9 @@ class InstallManager(
 
     internal companion object {
         const val MAX_PARALLEL = 2
+
+        /** A pause between consecutive installs, so the system confirmation UI resets between them. */
+        const val INSTALL_SETTLE_MS = 1500L
 
         /**
          * A lost or failing connection (worth retrying when online), as opposed to an answer from
