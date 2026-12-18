@@ -9,6 +9,8 @@ import android.os.Build
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -39,6 +41,7 @@ class AppInstaller(private val context: Context) {
         }
         val result = CompletableDeferred<Result>()
         pending[sessionId] = result
+        sessionPackages[sessionId] = packageName
         try {
             installer.openSession(sessionId).use { session ->
                 apks.forEach { apk ->
@@ -58,6 +61,9 @@ class AppInstaller(private val context: Context) {
             pending.remove(sessionId)
             runCatching { installer.abandonSession(sessionId) }
             Result.Failure(e.message ?: e.toString())
+        } finally {
+            sessionPackages.remove(sessionId)
+            forget(packageName)
         }
     }
 
@@ -86,6 +92,9 @@ class AppInstaller(private val context: Context) {
             result.await()
         } finally {
             pending.remove(id)
+            // The receiver never records uninstall prompts, but a stale entry from any earlier path
+            // must not flip this package to WaitingForUser while the user is installing it.
+            forget(packageName)
         }
     }
 
@@ -128,12 +137,29 @@ class AppInstaller(private val context: Context) {
         const val PLAY_STORE = "com.android.vending"
         const val EXTRA_SESSION = "com.apkorbit.store.extra.SESSION"
         val pending = java.util.concurrent.ConcurrentHashMap<Int, CompletableDeferred<Result>>()
+        /** Session id -> package, for results whose broadcast carries no package name. */
+        val sessionPackages = java.util.concurrent.ConcurrentHashMap<Int, String>()
+        private val _awaiting = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Intent>>(emptyMap())
+        /**
+         * Installs the system is waiting on the user for (package -> the confirmation intent), so
+         * the app can reopen a dialog that never surfaced (some containers swallow it).
+         */
+        val awaiting: kotlinx.coroutines.flow.StateFlow<Map<String, Intent>> = _awaiting.asStateFlow()
+
+        fun awaitUser(packageName: String, confirm: Intent) {
+            if (packageName.isNotBlank()) _awaiting.update { it + (packageName to confirm) }
+        }
+
+        fun forget(packageName: String) {
+            if (packageName.isNotBlank()) _awaiting.update { it - packageName }
+        }
     }
 }
 
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val sessionId = intent.getIntExtra(AppInstaller.EXTRA_SESSION, -1)
+        val pkg = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME).orEmpty().ifBlank { AppInstaller.sessionPackages[sessionId].orEmpty() }
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
@@ -143,7 +169,9 @@ class InstallResultReceiver : BroadcastReceiver() {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
                 confirm ?: return
-                val pkg = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME).orEmpty()
+                // Only installs are tracked: uninstall ids are negative (see uninstallWithInstaller),
+                // and their prompt must not resurface as a WaitingForUser install later.
+                if (sessionId >= 0) AppInstaller.awaitUser(pkg, confirm)
                 // Always leave a tappable confirmation notification, so the prompt is never lost if the
                 // system dialog does not surface — some containers (e.g. the EasyAbroad layer on
                 // HarmonyOS) refuse to show a second install dialog while our own window is up, which
@@ -156,9 +184,14 @@ class InstallResultReceiver : BroadcastReceiver() {
                     runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             }
-            PackageInstaller.STATUS_SUCCESS ->
+            PackageInstaller.STATUS_SUCCESS -> {
+                AppInstaller.forget(pkg)
+                AppInstaller.sessionPackages.remove(sessionId)
                 AppInstaller.pending.remove(sessionId)?.complete(AppInstaller.Result.Success)
+            }
             else -> {
+                AppInstaller.forget(pkg)
+                AppInstaller.sessionPackages.remove(sessionId)
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
                 AppInstaller.pending.remove(sessionId)?.complete(
                     AppInstaller.Result.Failure(message, aborted = status == PackageInstaller.STATUS_FAILURE_ABORTED),

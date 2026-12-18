@@ -29,6 +29,10 @@ sealed interface InstallState {
         val trackers: List<String> = emptyList(),
     ) : InstallState
     data object Installing : InstallState
+    /** Downloaded and handed to the system installer, which now needs the user's OK. */
+    data object WaitingForUser : InstallState
+    /** Downloaded ahead of time (prefetch); installs when the user asks. */
+    data object Ready : InstallState
     data object Installed : InstallState
     data class Failed(
         val message: String,

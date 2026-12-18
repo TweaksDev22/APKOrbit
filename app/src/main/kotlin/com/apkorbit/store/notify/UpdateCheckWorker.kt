@@ -31,6 +31,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             graph.local.saveUpdates(updates)
             com.apkorbit.store.widget.UpdatesWidget.refresh(applicationContext)
             val installNow = inputData.getBoolean(KEY_INSTALL_ALL, false)
+            notifyWatched(graph, updates)
             if (updates.isNotEmpty()) {
                 if (settings.autoUpdate || installNow) {
                     // From the background only WorkManager may start foreground work: hold it while installing.
@@ -41,8 +42,15 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
                         // An update waiting for the user's OK must not hold the worker forever.
                         kotlinx.coroutines.withTimeoutOrNull(9 * 60_000L) { jobs.joinAll() }
                     }
-                } else if (settings.updateAlerts) {
-                    graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
+                } else {
+                    if (settings.updateAlerts) graph.notifier.updatesAvailable(updates.size, updates.map { it.app.name })
+                    // Pre-download on Wi-Fi, so the install is instant when the user comes back.
+                    if (settings.prefetchUpdates && !metered()) {
+                        runCatching { setForeground(foregroundInfo(updates.size)) }
+                        updates.map {
+                            graph.installs.prefetch(it.app.packageName, it.newVersionCode, it.offerType, it.app.name, it.app.iconUrl, it.newVersionName)
+                        }.let { jobs -> kotlinx.coroutines.withTimeoutOrNull(9 * 60_000L) { jobs.joinAll() } }
+                    }
                 }
             }
             if (!installNow) {
@@ -53,6 +61,14 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             Result.success()
         } catch (_: Exception) {
             Result.retry()
+        }
+    }
+
+    /** Apps the user watches for updates: one notification per new version, whatever the general alert setting. */
+    private fun notifyWatched(graph: com.apkorbit.store.AppGraph, updates: List<com.apkorbit.store.data.play.AppUpdate>) {
+        watchedToNotify(updates, graph.local.watchUpdates.value) { graph.settings.lastWatchedNotice(it) }.forEach { u ->
+            graph.notifier.appUpdateAvailable(u.app.packageName, u.app.name, u.newVersionName)
+            graph.settings.setLastWatchedNotice(u.app.packageName, u.newVersionCode)
         }
     }
 
@@ -92,6 +108,11 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         }
     }
 
+    /** True on mobile data (or when unknown): prefetching only ever happens on Wi-Fi. */
+    private fun metered(): Boolean = runCatching {
+        applicationContext.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+    }.getOrDefault(true)
+
     /** Background installs share the one ongoing notification with the download service. */
     private fun foregroundInfo(@Suppress("UNUSED_PARAMETER") count: Int): androidx.work.ForegroundInfo {
         val notification = (applicationContext as OrbitApp).graph.notifier.ongoing()
@@ -115,16 +136,36 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             return a < b
         }
 
+        /** The watched updates not announced yet (the same version never notifies twice). */
+        internal fun watchedToNotify(
+            updates: List<com.apkorbit.store.data.play.AppUpdate>,
+            watched: Set<String>,
+            lastNotified: (String) -> Long,
+        ): List<com.apkorbit.store.data.play.AppUpdate> =
+            updates.filter { it.app.packageName in watched && lastNotified(it.app.packageName) != it.newVersionCode }
+
+        /** Whether any setting, or a per-app bell, needs the periodic round at all. */
+        internal fun needed(updateAlerts: Boolean, autoUpdate: Boolean, prefetchUpdates: Boolean, watchingAny: Boolean = false): Boolean =
+            updateAlerts || autoUpdate || prefetchUpdates || watchingAny
+
+        /**
+         * Wi-Fi only when auto-update asks for it. Pre-downloading is gated at run time (see
+         * [metered]) so that turning it on never keeps alerts and watches from running on mobile data.
+         */
+        internal fun requiredNetwork(autoUpdate: Boolean, autoUpdateWifiOnly: Boolean, @Suppress("UNUSED_PARAMETER") prefetchUpdates: Boolean): NetworkType =
+            if (autoUpdate && autoUpdateWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+
         /** (Re)schedules the round with the current settings; off when nothing needs it. */
         fun schedule(context: Context) {
             val graph = (context.applicationContext as OrbitApp).graph
             val settings = graph.settings
             val work = WorkManager.getInstance(context)
-            if (!settings.updateAlerts && !settings.autoUpdate) {
+            val watchingAny = graph.local.watchUpdates.value.isNotEmpty()
+            if (!needed(settings.updateAlerts, settings.autoUpdate, settings.prefetchUpdates, watchingAny)) {
                 work.cancelUniqueWork(NAME)
                 return
             }
-            val network = if (settings.autoUpdate && settings.autoUpdateWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+            val network = requiredNetwork(settings.autoUpdate, settings.autoUpdateWifiOnly, settings.prefetchUpdates)
             val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(6, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(network).setRequiresBatteryNotLow(true).build())
                 .build()

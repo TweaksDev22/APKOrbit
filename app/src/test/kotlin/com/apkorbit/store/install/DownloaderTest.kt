@@ -7,6 +7,8 @@ import kotlin.random.Random
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -97,6 +99,30 @@ class DownloaderTest {
             val out = runBlocking { Downloader(OkHttpClient(), dir).download("p", 1, listOf(file)) { _, _ -> } }
             assertContentEquals(small, out.single().readBytes())
             assertEquals(listOf("full"), hits, "no range probe for a small file")
+            dir.deleteRecursively()
+        }
+    }
+
+    /** isComplete says whether a download would fetch nothing: whole, verified files on disk. */
+    @Test
+    fun isCompleteOnlyOnceEveryFileIsOnDiskAndVerified() {
+        val small = Random(11).nextBytes(256 * 1024)
+        MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = MockResponse.Builder().body(Buffer().write(small)).build()
+            }
+        }.use { s ->
+            s.start()
+            val dir = File(System.getProperty("java.io.tmpdir"), "dl-" + System.nanoTime())
+            val file = DownloadFile("base.apk", s.url("/app.apk").toString(), small.size.toLong(), sha256(small), "", DownloadFile.Kind.BASE)
+            val downloader = Downloader(OkHttpClient(), dir)
+            assertFalse(downloader.isComplete("p", 1, listOf(file)), "nothing on disk yet")
+            val out = runBlocking { downloader.download("p", 1, listOf(file)) { _, _ -> } }
+            assertTrue(downloader.isComplete("p", 1, listOf(file)))
+            assertFalse(downloader.isComplete("p", 2, listOf(file)), "another version has its own files")
+            // A damaged file of the right size does not count.
+            out.single().writeBytes(small.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() })
+            assertFalse(downloader.isComplete("p", 1, listOf(file)))
             dir.deleteRecursively()
         }
     }

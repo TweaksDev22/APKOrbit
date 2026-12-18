@@ -52,6 +52,27 @@ class LocalStoreTest {
     }
 
     @Test
+    fun watchUpdatesTogglesAndPersistsApartFromTheAvailabilityWatch() {
+        val store = LocalStore(context)
+        store.toggleWatchUpdates("com.app.bell")
+        assertEquals(setOf("com.app.bell"), LocalStore(context).watchUpdates.value)
+        assertEquals(emptySet(), LocalStore(context).watched.value)
+        store.toggleWatchUpdates("com.app.bell")
+        assertEquals(emptySet(), LocalStore(context).watchUpdates.value)
+    }
+
+    @Test
+    fun historyReadsOldLinesWithoutSavedBytes() {
+        val store = LocalStore(context)
+        store.record(HistoryEntry("a", "A", timeMillis = 1, kind = HistoryEntry.Kind.UPDATE, success = true, sizeBytes = 10, savedBytes = 90))
+        assertEquals(90L, LocalStore(context).history.value.single().savedBytes)
+        // A line written before the field existed decodes with 0.
+        val legacy = """[{"packageName":"b","name":"B","timeMillis":2,"kind":"INSTALL","success":true}]"""
+        context.getSharedPreferences("local", Context.MODE_PRIVATE).edit().putString("history", legacy).commit()
+        assertEquals(0L, LocalStore(context).history.value.single().savedBytes)
+    }
+
+    @Test
     fun pendingUpdatesRoundTrip() {
         val store = LocalStore(context)
         store.saveUpdates(listOf(update("a", 5)))

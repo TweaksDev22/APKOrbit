@@ -8,6 +8,9 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.util.zip.ZipFile
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.assertFalse
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -62,5 +65,51 @@ class ApkBackupTest {
         assertEquals(context.packageName + ".apk", uri.authority)
         val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
         assertContentEquals(base.readBytes(), bytes)
+    }
+
+    @Test
+    fun bundleWithObbInstallsTheApksAndReportsTheObb() = runBlocking {
+        // The restored base.apk lands at a fixed path; Robolectric resolves archive info by sourceDir.
+        val restored = File(File(context.cacheDir, "restore"), "base.apk")
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = "org.demo.obb"
+            applicationInfo = ApplicationInfo().apply { packageName = "org.demo.obb"; sourceDir = restored.absolutePath }
+        })
+        val bundle = File(context.cacheDir, "picked.xapk")
+        ZipOutputStream(bundle.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("Android/obb/org.demo.obb/main.1.org.demo.obb.obb")); zip.write(ByteArray(2048) { 3 }); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("base.apk")); zip.write(ByteArray(1024) { 1 }); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("manifest.json")); zip.write("{}".toByteArray()); zip.closeEntry()
+        }
+        val uri = Uri.parse("content://demo/picked.xapk")
+        shadowOf(context.contentResolver).registerInputStream(uri, bundle.inputStream())
+
+        val r = ApkBackup(context).prepareRestore(uri)
+
+        assertEquals("org.demo.obb", r.packageName)
+        assertTrue(r.hasObb)
+        assertEquals(listOf("base.apk"), r.apks.map { it.name })
+        assertFalse(File(File(context.cacheDir, "restore"), "main.1.org.demo.obb.obb").exists())
+    }
+
+    @Test
+    fun plainBundleHasNoObb() = runBlocking {
+        val restored = File(File(context.cacheDir, "restore"), "base.apk")
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = "org.demo.plain"
+            applicationInfo = ApplicationInfo().apply { packageName = "org.demo.plain"; sourceDir = restored.absolutePath }
+        })
+        val bundle = File(context.cacheDir, "picked.apkm")
+        ZipOutputStream(bundle.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("splits/base.apk")); zip.write(ByteArray(1024) { 1 }); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("splits/split_config.ar.apk")); zip.write(ByteArray(512) { 2 }); zip.closeEntry()
+        }
+        val uri = Uri.parse("content://demo/picked.apkm")
+        shadowOf(context.contentResolver).registerInputStream(uri, bundle.inputStream())
+
+        val r = ApkBackup(context).prepareRestore(uri)
+
+        assertFalse(r.hasObb)
+        assertEquals(setOf("base.apk", "split_config.ar.apk"), r.apks.map { it.name }.toSet())
     }
 }

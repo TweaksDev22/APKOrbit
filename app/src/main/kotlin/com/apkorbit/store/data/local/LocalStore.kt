@@ -23,6 +23,8 @@ data class HistoryEntry(
     val kind: Kind,
     val success: Boolean,
     val error: String = "",
+    /** Bytes a delta update spared against the full APKs; 0 when none was used. */
+    val savedBytes: Long = 0,
 ) {
     enum class Kind { INSTALL, UPDATE, RESTORE }
 }
@@ -154,6 +156,18 @@ class LocalStore(context: Context) {
         prefs.edit { putStringSet(KEY_WATCHED, next) }
     }
 
+    // ---- "Notify me about updates to this app" --------------------------------------------
+
+    private val _watchUpdates = MutableStateFlow(prefs.getStringSet(KEY_WATCH_UPDATES, emptySet())!!.toSet())
+    /** Installed apps whose next update the user wants a notification for, whatever the general alert setting. */
+    val watchUpdates: StateFlow<Set<String>> = _watchUpdates.asStateFlow()
+
+    fun toggleWatchUpdates(packageName: String) {
+        val next = if (packageName in _watchUpdates.value) _watchUpdates.value - packageName else _watchUpdates.value + packageName
+        _watchUpdates.value = next
+        prefs.edit { putStringSet(KEY_WATCH_UPDATES, next) }
+    }
+
     // ---- Last known updates (widget) ------------------------------------------------------
 
     fun saveUpdates(updates: List<AppUpdate>) = savePending(
@@ -211,6 +225,7 @@ class LocalStore(context: Context) {
         private const val KEY_UPDATES = "updates"
         private const val KEY_COLLECTIONS = "collections"
         private const val KEY_WATCHED = "watched"
+        private const val KEY_WATCH_UPDATES = "watch_updates"
         private const val KEY_FOLLOWING = "following"
     }
 }

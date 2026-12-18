@@ -298,6 +298,34 @@ private fun formatBytesRaw(bytes: Long): String {
     return if (unit <= 1) "${value.toInt()} ${units[unit]}" else String.format(Locale.US, "%.1f %s", value, units[unit])
 }
 
+/** True when [bytes] should be confirmed first: on mobile data and above the chosen threshold (0 = off). */
+fun isLargeDownload(bytes: Long, thresholdMb: Int, metered: Boolean): Boolean =
+    metered && thresholdMb > 0 && bytes > thresholdMb * 1024L * 1024L
+
+/** "You are on mobile data and this is big": Continue starts the download, Cancel does nothing. */
+@Composable
+fun LargeDownloadDialog(bytes: Long, onContinue: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = OrbitColors.Deep,
+        titleContentColor = OrbitColors.Text,
+        textContentColor = OrbitColors.TextDim,
+        shape = MaterialTheme.shapes.large,
+        title = { Text(stringResource(R.string.large_download_title)) },
+        text = { Text(stringResource(R.string.large_download_body, formatBytes(bytes))) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onDismiss(); onContinue() }) {
+                Text(stringResource(R.string.large_download_continue), color = OrbitColors.Teal)
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.details_cancel), color = OrbitColors.TextDim)
+            }
+        },
+    )
+}
+
 /** 75 -> "1:15", 3700 -> "1:01:40" */
 fun formatDuration(seconds: Long): String {
     val h = seconds / 3600

@@ -53,6 +53,9 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import java.io.File
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.BugReport
 import kotlinx.coroutines.launch
@@ -67,6 +70,13 @@ import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.ViewCompact
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import com.aurora.gplayapi.device.DeviceProfile
+import com.aurora.gplayapi.device.DeviceRegistry
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.runtime.mutableStateOf
@@ -146,6 +156,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     val activity = androidx.activity.compose.LocalActivity.current
     val companionInstalled = remember { g.microg.isCompanionInstalled() }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    var largeWarnMb by remember { mutableStateOf(g.settings.largeDownloadWarnMb) }
+    var speedKbps by remember { mutableStateOf(g.settings.speedLimitKbps) }
+    val deviceProfile = remember { g.settings.deviceProfileId?.let { id -> runCatching { DeviceRegistry.byId(id) }.getOrNull() } }
 
     Column(Modifier.fillMaxSize()) {
         BackBar(stringResource(R.string.account_settings), onBack)
@@ -191,6 +204,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
                 Divider()
+                var prefetch by remember { mutableStateOf(g.settings.prefetchUpdates) }
+                ToggleRow(Icons.Rounded.CloudDownload, stringResource(R.string.settings_prefetch), stringResource(R.string.settings_prefetch_body), prefetch) {
+                    prefetch = it; g.settings.prefetchUpdates = it; reschedule()
+                }
+                Divider()
                 ToggleRow(Icons.Rounded.Sort, stringResource(R.string.settings_smallest_first), stringResource(R.string.settings_smallest_first_body), smallest) {
                     smallest = it; g.settings.smallestFirst = it
                 }
@@ -199,6 +217,35 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ToggleRow(Icons.Rounded.Shield, stringResource(R.string.settings_ask_trackers), stringResource(R.string.settings_ask_trackers_body), askTrackers) {
                     askTrackers = it; g.settings.askOnTrackers = it
                 }
+                Divider()
+                var downloadWifiOnly by remember { mutableStateOf(g.settings.downloadWifiOnly) }
+                ToggleRow(Icons.Rounded.WifiOff, stringResource(R.string.settings_download_wifi_only), stringResource(R.string.settings_download_wifi_only_body), downloadWifiOnly) {
+                    downloadWifiOnly = it; g.settings.downloadWifiOnly = it
+                    // On: a download running on mobile data stops and waits for Wi-Fi. Off: the
+                    // queue decides at once whether it may continue. Either way the pending
+                    // wake-up is re-armed so its network constraint follows the new setting.
+                    if (it) g.installs.holdForWifiOnly() else g.installs.resumeWaitingForNetwork()
+                    com.apkorbit.store.install.ResumeDownloadsWorker.schedule(activity ?: g.appContext)
+                }
+                Divider()
+                ValueRow(
+                    Icons.Rounded.DataUsage,
+                    stringResource(R.string.settings_large_download),
+                    if (largeWarnMb <= 0) stringResource(R.string.settings_large_download_body_off)
+                    else stringResource(R.string.settings_large_download_body, largeDownloadLabel(largeWarnMb)),
+                    largeDownloadLabel(largeWarnMb),
+                ) { sheet = Sheet.LARGE_DOWNLOAD }
+                Divider()
+                ValueRow(Icons.Rounded.Speed, stringResource(R.string.settings_speed_limit), stringResource(R.string.settings_speed_limit_body), speedLabel(speedKbps)) {
+                    sheet = Sheet.SPEED_LIMIT
+                }
+                Divider()
+                ValueRow(
+                    Icons.Rounded.PhoneAndroid,
+                    stringResource(R.string.settings_device_profile),
+                    stringResource(R.string.settings_device_profile_body),
+                    deviceProfile?.name ?: stringResource(R.string.device_profile_this_short),
+                ) { sheet = Sheet.DEVICE_PROFILE }
                 Divider()
                 PreviousVersionsRow()
                 BackgroundRow()
@@ -283,7 +330,106 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        Sheet.LARGE_DOWNLOAD -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.settings_large_download)) {
+            LARGE_DOWNLOAD_OPTIONS_MB.forEach { mb ->
+                OptionRow(largeDownloadLabel(mb), selected = largeWarnMb == mb) {
+                    largeWarnMb = mb; g.settings.largeDownloadWarnMb = mb; sheet = null
+                }
+            }
+        }
+        Sheet.SPEED_LIMIT -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.settings_speed_limit)) {
+            SPEED_LIMIT_OPTIONS_KBPS.forEach { kbps ->
+                OptionRow(speedLabel(kbps), selected = speedKbps == kbps) {
+                    speedKbps = kbps; g.settings.speedLimitKbps = kbps; sheet = null
+                }
+            }
+        }
+        Sheet.DEVICE_PROFILE -> GlassSheet(onDismiss = { sheet = null }, title = stringResource(R.string.settings_device_profile)) {
+            val profiles = remember { runCatching { DeviceRegistry.available() }.getOrDefault(emptyList()).sortedBy { it.name.lowercase() } }
+            val current = g.settings.deviceProfileId
+            val choose: (String?) -> Unit = { id ->
+                sheet = null
+                if (id != current) {
+                    g.settings.deviceProfileId = id
+                    // Play answers per device: drop what was fetched as the old one, re-mint the
+                    // session as the new one and reload every screen, like a language change.
+                    // The disk cache goes off the main thread; the memory map clears at once.
+                    g.scope.launch(kotlinx.coroutines.Dispatchers.IO) { g.store.clearCaches() }
+                    g.refreshActiveAccount()
+                    (activity as? androidx.activity.ComponentActivity)?.viewModelStore?.clear()
+                    activity?.recreate()
+                }
+            }
+            Text(
+                stringResource(R.string.device_profile_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = OrbitColors.TextDim,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            OptionRow(stringResource(R.string.device_profile_this), selected = current == null) { choose(null) }
+            profiles.forEach { p ->
+                OptionRow(deviceProfileLabel(p), selected = current == p.id) { choose(p.id) }
+            }
+        }
         null -> Unit
+    }
+}
+
+/** The profile's name, with its model when that adds something short and different. */
+private fun deviceProfileLabel(p: DeviceProfile): String {
+    val model = runCatching { p.property("Build.MODEL") }.getOrNull()?.trim().orEmpty()
+    val show = model.isNotEmpty() && model.length <= 24 && !p.name.contains(model, ignoreCase = true)
+    return if (show) "${p.name} \u00b7 \u2066$model\u2069" else p.name
+}
+
+/** Off / 50 MB / 100 MB / 200 MB / 500 MB. */
+private val LARGE_DOWNLOAD_OPTIONS_MB = listOf(0, 50, 100, 200, 500)
+
+/** Unlimited / 512 KB/s / 1 MB/s / 2 MB/s / 5 MB/s / 10 MB/s. */
+private val SPEED_LIMIT_OPTIONS_KBPS = listOf(0, 512, 1024, 2048, 5120, 10240)
+
+@Composable
+private fun largeDownloadLabel(mb: Int): String =
+    if (mb <= 0) stringResource(R.string.large_download_off) else "\u2066$mb MB\u2069"
+
+@Composable
+private fun speedLabel(kbps: Int): String = when {
+    kbps <= 0 -> stringResource(R.string.speed_unlimited)
+    kbps >= 1024 -> "\u2066${kbps / 1024} MB/s\u2069"
+    else -> "\u2066$kbps KB/s\u2069"
+}
+
+/** A setting with a current value on the right; tapping opens its picker. */
+@Composable
+private fun ValueRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String?, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = OrbitColors.Teal)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = OrbitColors.Teal)
+    }
+}
+
+/** One choice in a picker sheet. */
+@Composable
+private fun OptionRow(text: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        androidx.compose.material3.RadioButton(
+            selected = selected,
+            onClick = onClick,
+            colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = OrbitColors.Teal, unselectedColor = OrbitColors.TextDim),
+        )
     }
 }
 
@@ -309,7 +455,7 @@ private fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
     }
 }
 
-private enum class Sheet { THEME, LANGUAGE }
+private enum class Sheet { THEME, LANGUAGE, LARGE_DOWNLOAD, SPEED_LIMIT, DEVICE_PROFILE }
 
 /** Keep the version each update replaces (to go back to it), with the space it takes and a way to free it. */
 @Composable
@@ -340,17 +486,40 @@ private fun PreviousVersionsRow() {
     }
 }
 
-/** Temporary files (images, offline copies, leftovers) with their size and a button to clear them. */
+/** What the temporary files are made of, measured off the main thread. */
+private data class StorageBreakdown(val downloads: Long, val images: Long, val offline: Long, val previous: Long, val other: Long) {
+    /** What one tap on "Clear temporary files" removes (previous versions have their own button). */
+    val clearable: Long get() = downloads + images + offline + other
+    val total: Long get() = clearable + previous
+}
+
+private fun File.sizeOnDisk(): Long = if (exists()) walkBottomUp().filter { it.isFile }.sumOf { it.length() } else 0L
+
+/**
+ * Temporary files with their size, a breakdown by kind (tap the chevron) and a button to clear them.
+ * Clearing keeps running downloads and never touches previous versions.
+ */
 @Composable
 private fun CacheRow() {
     val g = graph
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var size by remember { mutableStateOf<Long?>(null) }
+    var breakdown by remember { mutableStateOf<StorageBreakdown?>(null) }
     var freed by remember { mutableStateOf<Long?>(null) }
+    var expanded by remember { mutableStateOf(false) }
     fun measure() = scope.launch {
-        size = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            context.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() } + g.store.diskCacheSize()
+        breakdown = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val cache = context.cacheDir
+            val downloads = File(cache, "downloads").sizeOnDisk()
+            val images = File(cache, "images").sizeOnDisk()
+            val all = cache.sizeOnDisk()
+            StorageBreakdown(
+                downloads = downloads,
+                images = images,
+                offline = g.store.diskCacheSize(),
+                previous = g.rollback.totalBytes(),
+                other = (all - downloads - images).coerceAtLeast(0),
+            )
         }
     }
     LaunchedEffect(Unit) { measure() }
@@ -358,7 +527,7 @@ private fun CacheRow() {
     Row(
         Modifier.fillMaxWidth().clickable {
             scope.launch {
-                val before = size ?: 0
+                val before = breakdown?.clearable ?: 0
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val busy = g.installs.queue.value.isNotEmpty()
                     context.cacheDir.listFiles()?.forEach { f ->
@@ -369,9 +538,9 @@ private fun CacheRow() {
                 }
                 coil3.SingletonImageLoader.get(context).let { it.memoryCache?.clear(); it.diskCache?.clear() }
                 measure().join()
-                freed = (before - (size ?: 0)).coerceAtLeast(0)
+                freed = (before - (breakdown?.clearable ?: 0)).coerceAtLeast(0)
             }
-        }.padding(horizontal = 18.dp, vertical = 12.dp),
+        }.padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.CleaningServices, null, tint = OrbitColors.Teal)
@@ -380,10 +549,31 @@ private fun CacheRow() {
             Text(stringResource(R.string.cache_title), style = MaterialTheme.typography.titleMedium)
             Text(
                 freed?.let { stringResource(R.string.cache_freed, com.apkorbit.store.ui.components.formatBytes(it)) }
-                    ?: stringResource(R.string.cache_body, size?.let { com.apkorbit.store.ui.components.formatBytes(it) } ?: "…"),
+                    ?: stringResource(R.string.cache_body, breakdown?.let { com.apkorbit.store.ui.components.formatBytes(it.total) } ?: "…"),
                 style = MaterialTheme.typography.bodyMedium, color = if (freed != null) OrbitColors.Teal else OrbitColors.TextDim,
             )
         }
+        androidx.compose.material3.IconButton(onClick = { expanded = !expanded }) {
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = OrbitColors.TextDim)
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(expanded && breakdown != null) {
+        val b = breakdown ?: return@AnimatedVisibility
+        Column(Modifier.padding(start = 54.dp, end = 18.dp, bottom = 10.dp)) {
+            StorageLine(stringResource(R.string.storage_downloads), b.downloads)
+            StorageLine(stringResource(R.string.storage_images), b.images)
+            StorageLine(stringResource(R.string.storage_offline), b.offline)
+            StorageLine(stringResource(R.string.storage_previous), b.previous)
+            StorageLine(stringResource(R.string.storage_other), b.other)
+        }
+    }
+}
+
+@Composable
+private fun StorageLine(label: String, bytes: Long) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim, modifier = Modifier.weight(1f))
+        Text(com.apkorbit.store.ui.components.formatBytes(bytes), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Text)
     }
 }
 

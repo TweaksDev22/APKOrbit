@@ -14,8 +14,13 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** Downloads Play's files into app storage and checks each one's hash before it is installed. */
-class Downloader(private val http: OkHttpClient, private val root: File) {
+/**
+ * Downloads Play's files into app storage and checks each one's hash before it is installed.
+ * [limitBytesPerSecond] caps the speed of all its transfers together (0 = unlimited).
+ */
+class Downloader(private val http: OkHttpClient, private val root: File, limitBytesPerSecond: () -> Long = { 0L }) {
+
+    private val limiter = RateLimiter(limitBytesPerSecond)
 
     private companion object {
         /** Files at least this big are fetched in parallel segments. */
@@ -37,6 +42,26 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
     var lastFetchedBytes = 0L
         private set
 
+    /** Where the files of one version of a package land. */
+    private fun dirFor(packageName: String, versionCode: Long) = File(root, "$packageName/$versionCode")
+
+    /** The finished file for [file] inside [dir] (Play's name, with .apk added where it is missing). */
+    private fun targetFor(dir: File, file: DownloadFile) =
+        File(dir, file.name.ifBlank { "base" }.let { if (it.endsWith(".apk") || file.kind == DownloadFile.Kind.OBB) it else "$it.apk" })
+
+    /** True when [target] is already the whole, verified [file]: nothing left to fetch for it. */
+    private fun onDisk(target: File, file: DownloadFile) = target.exists() && target.length() == file.size && verify(target, file)
+
+    /**
+     * True when every one of [files] is already on disk, whole and verified, so a [download] would
+     * fetch nothing (a prefetch that finished, or a download that was interrupted after its last byte).
+     * Reads and hashes the files: call it off the main thread.
+     */
+    fun isComplete(packageName: String, versionCode: Long, files: List<DownloadFile>): Boolean {
+        val dir = dirFor(packageName, versionCode)
+        return files.all { onDisk(targetFor(dir, it), it) }
+    }
+
     suspend fun download(
         packageName: String,
         versionCode: Long,
@@ -44,7 +69,7 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
         base: PatchBase? = null,
         onProgress: (downloaded: Long, total: Long) -> Unit,
     ): List<File> = withContext(Dispatchers.IO) {
-        val dir = File(root, "$packageName/$versionCode").apply { mkdirs() }
+        val dir = dirFor(packageName, versionCode).apply { mkdirs() }
         fun usablePatch(f: DownloadFile) = f.patch?.takeIf { p ->
             base != null && f.kind == DownloadFile.Kind.BASE && p.format == 3 /* GZIPPED_BSDIFF */ &&
                 (if (p.baseSha256.isNotBlank()) p.baseSha256.normalizedHex().equals(base.sha256, true) else p.baseSha1.normalizedHex().equals(base.sha1, true))
@@ -53,8 +78,8 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
         var done = 0L
         lastFetchedBytes = 0
         files.map { file ->
-            val target = File(dir, file.name.ifBlank { "base" }.let { if (it.endsWith(".apk") || file.kind == DownloadFile.Kind.OBB) it else "$it.apk" })
-            if (target.exists() && target.length() == file.size && verify(target, file)) {
+            val target = targetFor(dir, file)
+            if (onDisk(target, file)) {
                 done += file.size
                 onProgress(done, total)
                 return@map target
@@ -107,6 +132,7 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
                                 output.write(buffer, 0, n)
                                 digest?.update(buffer, 0, n)
                                 progress(n)
+                                limiter.acquire(n)
                             }
                         }
                     }
@@ -181,6 +207,7 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
                                         raf.write(buffer, 0, n)
                                         synchronized(doneBySegment) { doneBySegment[i] += n }
                                         onBytes(n)
+                                        limiter.acquire(n)
                                         sinceSave += n
                                         if (sinceSave >= 1_048_576) { saveMeta(); sinceSave = 0 }
                                     }
@@ -251,6 +278,7 @@ class Downloader(private val http: OkHttpClient, private val root: File) {
                         if (n < 0) break
                         output.write(buffer, 0, n)
                         onBytes(n)
+                        limiter.acquire(n)
                     }
                 }
             }

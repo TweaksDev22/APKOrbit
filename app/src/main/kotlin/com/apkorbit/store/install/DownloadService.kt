@@ -44,7 +44,11 @@ class DownloadService : Service() {
         holdLocks()
         if (watcher == null) {
             watcher = scope.launch {
-                graph.installs.queue.collect { queue -> if (queue.isEmpty()) stopSelfCleanly() }
+                // Pre-downloaded (Ready) updates stay listed until the user installs them, but
+                // nothing is working for them, so they must not keep the foreground notification up.
+                combine(graph.installs.queue, graph.installs.states) { queue, states ->
+                    queue.all { states[it.packageName] is InstallState.Ready }
+                }.collect { idle -> if (idle) stopSelfCleanly() }
             }
         }
         return START_NOT_STICKY

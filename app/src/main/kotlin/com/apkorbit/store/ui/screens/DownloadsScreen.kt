@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -65,6 +68,8 @@ fun DownloadsScreen(onApp: (String) -> Unit, onBack: () -> Unit) {
 @Composable
 private fun QueueCard(entry: QueueEntry, state: InstallState, onApp: (String) -> Unit) {
     val g = graph
+    // Set when reopening the system's confirmation failed; cleared when the state moves on.
+    var confirmFailed by remember(state) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().glass(MaterialTheme.shapes.large).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(entry.iconUrl, 44.dp)
@@ -77,8 +82,14 @@ private fun QueueCard(entry: QueueEntry, state: InstallState, onApp: (String) ->
                 InstallState.Queued -> IconButton(onClick = { g.installs.moveToTop(entry.packageName) }) { Icon(Icons.Rounded.VerticalAlignTop, null) }
                 is InstallState.Downloading -> IconButton(onClick = { g.installs.pause(entry.packageName) }) { Icon(Icons.Rounded.Pause, null) }
                 is InstallState.Paused -> IconButton(onClick = { g.installs.resume(entry.packageName) }) { Icon(Icons.Rounded.PlayArrow, null, tint = OrbitColors.Teal) }
+                // The system dialog did not surface (or was dismissed): reopen it from here.
+                InstallState.WaitingForUser -> GhostButton(stringResource(R.string.waiting_confirm_action), { confirmFailed = !g.installs.confirm(entry.packageName) })
+                // Prefetched: the files are on disk, installing is instant.
+                InstallState.Ready -> GhostButton(stringResource(R.string.ready_install), { g.installs.installReady(entry.packageName) })
                 else -> Unit
             }
+            // Cancel stays available while waiting for the user: when the system dialog never
+            // surfaces (and Confirm cannot reopen it) this is the only way out of the queue.
             if (state !is InstallState.Installing) {
                 IconButton(onClick = { g.installs.cancel(entry.packageName) }) { Icon(Icons.Rounded.Close, null, tint = OrbitColors.TextDim) }
             }
@@ -101,6 +112,14 @@ private fun QueueCard(entry: QueueEntry, state: InstallState, onApp: (String) ->
                 Spacer(Modifier.height(10.dp))
                 OrbitProgressBar(null, statusText(state), null, null)
             }
+            InstallState.WaitingForUser -> {
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.waiting_confirm_body), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+                if (confirmFailed) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.confirm_unavailable), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Danger)
+                }
+            }
             is InstallState.NeedsApproval -> {
                 Spacer(Modifier.height(10.dp))
                 PermissionApproval(entry.packageName, state.newPermissions, state.trackers)
@@ -118,6 +137,8 @@ private fun statusText(state: InstallState): String = when (state) {
     is InstallState.Paused -> stringResource(if (state.waitingForNetwork) R.string.downloads_waiting_network else R.string.downloads_paused)
     is InstallState.NeedsApproval -> stringResource(if (state.newPermissions.isEmpty()) R.string.trackers_ask_title else R.string.perm_title)
     InstallState.Installing -> stringResource(R.string.details_installing)
+    InstallState.WaitingForUser -> stringResource(R.string.waiting_confirm_status)
+    InstallState.Ready -> stringResource(R.string.update_ready)
     InstallState.Installed -> "✓"
     is InstallState.Failed -> state.message
     InstallState.Idle -> ""

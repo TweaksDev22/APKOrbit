@@ -113,9 +113,50 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_UPDATE_WIFI, true)
         set(value) = prefs.edit { putBoolean(KEY_AUTO_UPDATE_WIFI, value) }
 
+    /** Downloads wait for Wi-Fi (an unmetered network) instead of using mobile data. */
+    var downloadWifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_DOWNLOAD_WIFI_ONLY, false)
+        set(value) = prefs.edit { putBoolean(KEY_DOWNLOAD_WIFI_ONLY, value) }
+
+    /**
+     * The network type (an androidx.work.NetworkType name) the resume-downloads work was last
+     * enqueued with, so it is only replaced when the constraint changes (replacing cancels a
+     * running worker and drops its foreground status).
+     */
+    var lastResumeNetwork: String?
+        get() = prefs.getString(KEY_RESUME_NETWORK, null)
+        set(value) = prefs.edit { if (value == null) remove(KEY_RESUME_NETWORK) else putString(KEY_RESUME_NETWORK, value) }
+
+    /** Ask before downloading more than this many MB on mobile data; 0 turns the warning off. */
+    var largeDownloadWarnMb: Int
+        get() = prefs.getInt(KEY_LARGE_DOWNLOAD_WARN_MB, 100)
+        set(value) = prefs.edit { putInt(KEY_LARGE_DOWNLOAD_WARN_MB, value) }
+
+    /** Download updates ahead of time on Wi-Fi; they install when the user asks. */
+    var prefetchUpdates: Boolean
+        get() = prefs.getBoolean(KEY_PREFETCH_UPDATES, false)
+        set(value) = prefs.edit { putBoolean(KEY_PREFETCH_UPDATES, value) }
+
+    /** Download speed cap in KB/s across all downloads; 0 means unlimited. */
+    var speedLimitKbps: Int
+        get() = prefs.getInt(KEY_SPEED_LIMIT_KBPS, 0)
+        set(value) = prefs.edit { putInt(KEY_SPEED_LIMIT_KBPS, value) }
+
+    /**
+     * The gplayapi device profile Play is asked as; null means this device (the library default).
+     * Lets the store list apps Play marks incompatible with the real device.
+     */
+    var deviceProfileId: String?
+        get() = prefs.getString(KEY_DEVICE_PROFILE, null)?.ifBlank { null }
+        set(value) = prefs.edit { if (value == null) remove(KEY_DEVICE_PROFILE) else putString(KEY_DEVICE_PROFILE, value) }
+
     /** Last seen price per wishlisted package, to notice drops. */
     fun lastPrice(packageName: String): String? = prefs.getString("price.$packageName", null)
     fun setLastPrice(packageName: String, price: String) = prefs.edit { putString("price.$packageName", price) }
+
+    /** The version code last announced for a watched app, so the same update notifies once. */
+    fun lastWatchedNotice(packageName: String): Long = prefs.getLong("watch_notice.$packageName", 0L)
+    fun setLastWatchedNotice(packageName: String, versionCode: Long) = prefs.edit { putLong("watch_notice.$packageName", versionCode) }
 
     /** True once we asked for the notification permission, so we ask only once. */
     var askedNotifications: Boolean
@@ -164,6 +205,12 @@ class AppSettings(context: Context) {
         private const val KEY_MY_APPS_SORT_ASC = "my_apps_sort_asc"
         private const val KEY_AUTO_UPDATE_WIFI = "auto_update_wifi"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+        private const val KEY_DOWNLOAD_WIFI_ONLY = "download_wifi_only"
+        private const val KEY_LARGE_DOWNLOAD_WARN_MB = "large_download_warn_mb"
+        private const val KEY_SPEED_LIMIT_KBPS = "speed_limit_kbps"
+        private const val KEY_PREFETCH_UPDATES = "prefetch_updates"
+        private const val KEY_DEVICE_PROFILE = "device_profile"
+        private const val KEY_RESUME_NETWORK = "resume_network"
 
         /** Wraps [base] so resources, text direction and formatting follow the chosen language. */
         fun localized(base: Context): Context {

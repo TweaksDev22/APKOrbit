@@ -7,6 +7,7 @@ import com.apkorbit.store.data.accounts.AccountStore
 import com.apkorbit.store.data.device.InstalledApps
 import com.apkorbit.store.data.settings.AppSettings
 import com.apkorbit.store.data.play.PlayStoreRepository
+import com.apkorbit.store.data.play.resolveDevice
 import com.apkorbit.store.install.AppInstaller
 import com.apkorbit.store.install.Downloader
 import com.apkorbit.store.install.InstallManager
@@ -113,7 +114,14 @@ class AppGraph(app: Application) {
     val local = com.apkorbit.store.data.local.LocalStore(app)
     val notifier = Notifier(app)
     // Play metadata (titles, descriptions) in the app's language.
-    val store = PlayStoreRepository(http, java.io.File(app.filesDir, "offline"), accounts, locale = { settings.playLocale() })
+    val store = PlayStoreRepository(
+        http,
+        java.io.File(app.filesDir, "offline"),
+        accounts,
+        locale = { settings.playLocale() },
+        // A profile id the library no longer bundles falls back to this device, never crashes.
+        device = { resolveDevice(settings.deviceProfileId) },
+    )
     // Only reached from the app page and My apps, never while the first screen draws, so they are
     // built on first use instead of at start-up.
     val purchases by lazy { PurchaseBridge(app) }
@@ -127,7 +135,7 @@ class AppGraph(app: Application) {
         context = app,
         scope = scope,
         store = store,
-        downloader = Downloader(http, File(app.cacheDir, "downloads")),
+        downloader = Downloader(http, File(app.cacheDir, "downloads")) { settings.speedLimitKbps * 1024L },
         installer = AppInstaller(app),
         installed = installedApps,
         notifier = notifier,

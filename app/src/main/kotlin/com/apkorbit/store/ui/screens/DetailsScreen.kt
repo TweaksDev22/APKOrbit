@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,6 +112,12 @@ class DetailsViewModel(private val app: AppGraph, val packageName: String) : Vie
         private set
     val watched = app.local.watched
     fun toggleWatch() = app.local.toggleWatch(packageName)
+    /** The bell: notify about this installed app's next update, whatever the general alert setting. */
+    val watchUpdates = app.local.watchUpdates
+    fun toggleWatchUpdates() {
+        app.local.toggleWatchUpdates(packageName)
+        runCatching { com.apkorbit.store.notify.UpdateCheckWorker.schedule(app.appContext) }
+    }
     val appInfo get() = app.installedApps.info(packageName)
     val largestApps get() = app.installedApps.largest()
 
@@ -309,6 +317,7 @@ private fun Details(
         Box(Modifier.padding(horizontal = 20.dp)) {
             ActionArea(vm, app, install, onSignIn = onSignIn, onOpen = { vm.open(context) })
         }
+        if (vm.installedVersion != null) WatchUpdatesRow(vm)
         vm.purchaseNote?.let {
             Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim, modifier = Modifier.padding(20.dp, 10.dp))
         }
@@ -501,9 +510,44 @@ private fun PrivacyGroup(title: String, sections: List<com.apkorbit.store.data.p
     }
 }
 
+/** Bell on/off under the action row: a notification for this app's next update. */
+@Composable
+private fun WatchUpdatesRow(vm: DetailsViewModel) {
+    val watching by vm.watchUpdates.collectAsState()
+    val on = vm.packageName in watching
+    Row(
+        Modifier.padding(horizontal = 14.dp, vertical = 2.dp).clip(MaterialTheme.shapes.small).clickable(onClick = vm::toggleWatchUpdates).padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (on) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone, null,
+            tint = if (on) OrbitColors.Teal else OrbitColors.TextDim, modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(if (on) R.string.watch_updates_off else R.string.watch_updates_on),
+            style = MaterialTheme.typography.labelLarge, color = if (on) OrbitColors.Teal else OrbitColors.TextDim,
+        )
+    }
+}
+
 @Composable
 private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallState, onSignIn: () -> Unit, onOpen: () -> Unit) {
     val installed = vm.installedVersion
+    val g = graph
+    val metered by com.apkorbit.store.system.NetworkState.metered.collectAsState()
+    var confirmLarge by remember { mutableStateOf(false) }
+    val warnMb = g.settings.largeDownloadWarnMb
+    // On mobile data a big app asks first; the dialog's Continue then starts it. A prefetched
+    // update (Ready) is already on disk, so nothing would be downloaded: install straight away.
+    val startInstall: () -> Unit = {
+        if (install !is InstallState.Ready && com.apkorbit.store.ui.components.isLargeDownload(app.sizeBytes, warnMb, metered)) { confirmLarge = true } else { vm.install(app) }
+    }
+    // Set when reopening the system's confirmation failed; cleared when the state moves on.
+    var confirmFailed by remember(install) { mutableStateOf(false) }
+    if (confirmLarge) {
+        com.apkorbit.store.ui.components.LargeDownloadDialog(app.sizeBytes, onContinue = { vm.install(app) }, onDismiss = { confirmLarge = false })
+    }
     when (install) {
         InstallState.Resolving -> OrbitProgressBar(null, stringResource(R.string.details_resolving), null, vm::cancel)
         is InstallState.Downloading -> OrbitProgressBar(
@@ -517,6 +561,16 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
             onCancel = vm::pause,
         )
         InstallState.Installing -> OrbitProgressBar(null, stringResource(R.string.details_installing), null, null)
+        // The system's confirmation did not surface (some containers swallow it): offer it again.
+        InstallState.WaitingForUser -> Column {
+            Text(stringResource(R.string.waiting_confirm_body), color = OrbitColors.TextDim, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            GlowButton(stringResource(R.string.waiting_confirm_action), { confirmFailed = !g.installs.confirm(vm.packageName) }, Modifier.fillMaxWidth())
+            if (confirmFailed) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.confirm_unavailable), color = OrbitColors.Danger, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         InstallState.Queued -> OrbitProgressBar(null, stringResource(R.string.downloads_queued), null, vm::cancel)
         is InstallState.Paused -> Column {
             if (install.waitingForNetwork) {
@@ -534,11 +588,15 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
                 Text(stringResource(R.string.details_failed, install.message), color = OrbitColors.Danger, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
             }
+            if (install is InstallState.Ready) {
+                Text(stringResource(R.string.update_ready_body), color = OrbitColors.Teal, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+            }
             when {
                 // Installed: Uninstall next to Update or Open, like Google Play.
                 installed != null && app.versionCode > installed && app.installable -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     UninstallButton(vm, Modifier.weight(1f))
-                    GlowButton(stringResource(R.string.details_update), { vm.install(app) }, Modifier.weight(1f))
+                    GlowButton(stringResource(R.string.details_update), startInstall, Modifier.weight(1f))
                 }
                 installed != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     UninstallButton(vm, Modifier.weight(1f))
@@ -553,10 +611,10 @@ private fun ActionArea(vm: DetailsViewModel, app: AppDetails, install: InstallSt
                     if (on) GhostButton(stringResource(R.string.watch_on), vm::toggleWatch, Modifier.fillMaxWidth())
                     else GlowButton(stringResource(R.string.watch_action), vm::toggleWatch, Modifier.fillMaxWidth())
                 }
-                app.summary.isFree -> GlowButton(stringResource(R.string.details_install), { vm.install(app) }, Modifier.fillMaxWidth())
+                app.summary.isFree -> GlowButton(stringResource(R.string.details_install), startInstall, Modifier.fillMaxWidth())
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Already bought on this account? Install works directly; otherwise Play answers "not purchased".
-                    GhostButton(stringResource(R.string.details_install), { vm.install(app) }, Modifier.weight(1f))
+                    GhostButton(stringResource(R.string.details_install), startInstall, Modifier.weight(1f))
                     GlowButton(stringResource(R.string.details_buy, app.summary.price), vm::buy, Modifier.weight(1f))
                 }
             }

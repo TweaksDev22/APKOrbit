@@ -218,6 +218,15 @@ class Notifier(appContext: Context) {
             .setContentIntent(open(packageName))
     }
 
+    /** A watched installed app has a new version (independent of the general "updates available" alert). */
+    fun appUpdateAvailable(packageName: String, label: String, versionName: String) = post(("watch" + packageName).hashCode()) {
+        themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
+            .setContentTitle(context.getString(R.string.watch_update_title, label))
+            .setContentText(context.getString(R.string.watch_update_body, versionName))
+            .setAutoCancel(true)
+            .setContentIntent(open(packageName))
+    }
+
     fun newFromDeveloper(packageName: String, label: String, developer: String) = post(("dev" + packageName).hashCode()) {
         themed(NotificationCompat.Builder(context, CHANNEL_UPDATES))
             .setContentTitle(context.getString(R.string.follow_new_app, developer))

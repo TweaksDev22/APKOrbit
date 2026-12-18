@@ -190,7 +190,8 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
                     info.applicationInfo!!.apply { sourceDir = r.apks.first().absolutePath; publicSourceDir = sourceDir }
                         .loadLabel(context.packageManager).toString()
                 }.getOrDefault(r.packageName)
-                restoreMessage = context.getString(R.string.notif_installing, label)
+                restoreMessage = context.getString(R.string.notif_installing, label) +
+                    if (r.hasObb) "\n" + context.getString(R.string.restore_obb_notice) else ""
                 app.installs.installLocal(r.packageName, r.apks, label)
             }
             .onFailure { restoreMessage = context.getString(R.string.error_generic, it.message ?: "") }
@@ -261,6 +262,12 @@ class MyAppsViewModel(private val app: AppGraph) : ViewModel() {
 
     private fun widgetRefresh() = com.apkorbit.store.widget.UpdatesWidget.refresh(app.appContext)
 
+    /** Installed apps whose next update should notify, whatever the general alert setting. */
+    val watchUpdates = app.local.watchUpdates
+    fun toggleWatchUpdates(packageName: String) {
+        app.local.toggleWatchUpdates(packageName)
+        runCatching { com.apkorbit.store.notify.UpdateCheckWorker.schedule(app.appContext) }
+    }
     fun ignoreVersion(u: AppUpdate) { app.local.ignoreVersion(u.app.packageName, u.newVersionCode); applyIgnored() }
     fun ignoreApp(u: AppUpdate) { app.local.ignoreApp(u.app.packageName); applyIgnored() }
     fun unignore(u: AppUpdate) { app.local.unignore(u.app.packageName); applyIgnored() }
@@ -343,7 +350,7 @@ fun MyAppsScreen(
                     ) { uri -> if (uri != null) vm.restore(uri, context) }
                     GhostButton(
                         stringResource(R.string.restore_from_file),
-                        { picker.launch(arrayOf("application/vnd.android.package-archive", "application/zip", "application/octet-stream")) },
+                        { picker.launch(arrayOf("application/vnd.android.package-archive", "application/zip", "application/octet-stream", "*/*")) },
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                     // Move a whole set of apps to another device: export the list here, import it there.
@@ -403,12 +410,28 @@ private fun Scrollable(content: @Composable () -> Unit) {
 
 @Composable
 private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: PaddingValues) {
+    val g = graph
     val states by vm.installStates.collectAsState()
+    val watchUpdates by vm.watchUpdates.collectAsState()
+    val metered by com.apkorbit.store.system.NetworkState.metered.collectAsState()
+    // A big download about to start on mobile data: ask first (bytes to a start action).
+    var largePending by remember { mutableStateOf<Pair<Long, () -> Unit>?>(null) }
+    val warnMb = g.settings.largeDownloadWarnMb
+    fun start(bytes: Long, action: () -> Unit) {
+        if (com.apkorbit.store.ui.components.isLargeDownload(bytes, warnMb, metered)) largePending = bytes to action else action()
+    }
+    largePending?.let { (bytes, action) ->
+        com.apkorbit.store.ui.components.LargeDownloadDialog(bytes, onContinue = action, onDismiss = { largePending = null })
+    }
+    // Installs the system is holding for the user's OK; labels from the update list, else the queue.
+    val waitingForUser = states.filterValues { it is InstallState.WaitingForUser }.keys
+    val queue by g.installs.queue.collectAsState()
     when (val s = vm.updates) {
         UiState.Loading -> Loading()
         is UiState.Error -> Scrollable { ErrorMessage(s.error, { vm.refresh(force = true) }, Modifier.fillMaxWidth().padding(top = 80.dp)) }
         is UiState.Ready -> if (s.data.isEmpty()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                waitingSection(waitingForUser, queue, emptyList(), g.installs::confirm)
                 item { Message(stringResource(R.string.updates_none), Modifier.fillMaxWidth().padding(top = 60.dp)) }
                 ignoredSection(vm)
             }
@@ -416,6 +439,7 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
             val selected = vm.selectedUpdates
             val allTicked = selected.size == s.data.size
             LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                waitingSection(waitingForUser, queue, s.data, g.installs::confirm)
                 item {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp),
@@ -429,13 +453,13 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
                             )
                         }
                     }
+                    val totalBytes = s.data.filter { it.app.packageName in selected }.sumOf { it.downloadBytes }
                     GlowButton(
                         stringResource(R.string.updates_selected, selected.size),
-                        onClick = { vm.updateSelected() },
+                        onClick = { start(totalBytes) { vm.updateSelected() } },
                         modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp),
                         enabled = selected.isNotEmpty(),
                     )
-                    val totalBytes = s.data.filter { it.app.packageName in selected }.sumOf { it.downloadBytes }
                     if (totalBytes > 0) {
                         Text(
                             stringResource(R.string.updates_total_size, formatBytes(totalBytes)),
@@ -452,12 +476,46 @@ private fun UpdatesTab(vm: MyAppsViewModel, onApp: (String) -> Unit, padding: Pa
                         state = states[u.app.packageName] ?: InstallState.Idle,
                         onCheck = { vm.toggleUpdate(u.app.packageName) },
                         onClick = { onApp(u.app.packageName) },
-                        onUpdate = { vm.update(u) },
+                        // A prefetched update is already on disk: nothing left to download, so no warning.
+                        onUpdate = { if (states[u.app.packageName] is InstallState.Ready) vm.update(u) else start(u.downloadBytes) { vm.update(u) } },
+                        onConfirm = { g.installs.confirm(u.app.packageName) },
                         onIgnoreVersion = { vm.ignoreVersion(u) },
                         onIgnoreApp = { vm.ignoreApp(u) },
+                        watching = u.app.packageName in watchUpdates,
+                        onToggleWatch = { vm.toggleWatchUpdates(u.app.packageName) },
                     )
                 }
                 ignoredSection(vm)
+            }
+        }
+    }
+}
+
+/** "N apps are waiting for your confirmation", with a way back into each system dialog. */
+private fun androidx.compose.foundation.lazy.LazyListScope.waitingSection(
+    packages: Set<String>,
+    queue: List<com.apkorbit.store.install.QueueEntry>,
+    updates: List<AppUpdate>,
+    onConfirm: (String) -> Boolean,
+) {
+    if (packages.isEmpty()) return
+    item(key = "waiting-for-user") {
+        // Packages whose confirmation could not be reopened; shown until it works or they leave.
+        var failed by remember { mutableStateOf(emptySet<String>()) }
+        Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp).glass(MaterialTheme.shapes.large).padding(14.dp)) {
+            Text(stringResource(R.string.waiting_confirm_title, packages.size), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Star)
+            Text(stringResource(R.string.waiting_confirm_body), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+            packages.forEach { pkg ->
+                val label = updates.firstOrNull { it.app.packageName == pkg }?.app?.name
+                    ?: queue.firstOrNull { it.packageName == pkg }?.label ?: pkg
+                Spacer(Modifier.padding(top = 8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    GhostButton(stringResource(R.string.waiting_confirm_action), { failed = if (onConfirm(pkg)) failed - pkg else failed + pkg })
+                }
+                if (pkg in failed) {
+                    Text(stringResource(R.string.confirm_unavailable), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.Danger)
+                }
             }
         }
     }
@@ -490,8 +548,11 @@ private fun UpdateRow(
     onCheck: () -> Unit,
     onClick: () -> Unit,
     onUpdate: () -> Unit,
+    onConfirm: () -> Unit,
     onIgnoreVersion: () -> Unit,
     onIgnoreApp: () -> Unit,
+    watching: Boolean = false,
+    onToggleWatch: () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     val hasNotes = u.changes.isNotBlank()
@@ -507,11 +568,12 @@ private fun UpdateRow(
                 AppRow(
                     u.app,
                     onClick = onClick,
-                    subtitle = "${u.newVersionName} · ${formatBytes(u.downloadBytes)}",
+                    subtitle = "${u.newVersionName} · ${formatBytes(u.downloadBytes)}" +
+                        (if (state is InstallState.Ready) " · ${stringResource(R.string.update_ready)}" else ""),
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            UpdateButton(state) { onUpdate() }
-                            UpdateMenu(onIgnoreVersion = onIgnoreVersion, onIgnoreApp = onIgnoreApp)
+                            UpdateButton(state, onConfirm) { onUpdate() }
+                            UpdateMenu(onIgnoreVersion = onIgnoreVersion, onIgnoreApp = onIgnoreApp, watching = watching, onToggleWatch = onToggleWatch)
                         }
                     },
                 )
@@ -541,7 +603,7 @@ private fun UpdateRow(
 }
 
 @Composable
-private fun UpdateMenu(onIgnoreVersion: () -> Unit, onIgnoreApp: () -> Unit) {
+private fun UpdateMenu(onIgnoreVersion: () -> Unit, onIgnoreApp: () -> Unit, watching: Boolean = false, onToggleWatch: () -> Unit = {}) {
     var open by androidx.compose.runtime.remember { mutableStateOf(false) }
     Box {
         androidx.compose.material3.IconButton(onClick = { open = true }) {
@@ -556,14 +618,20 @@ private fun UpdateMenu(onIgnoreVersion: () -> Unit, onIgnoreApp: () -> Unit) {
                 text = { Text(stringResource(R.string.ignore_app)) },
                 onClick = { open = false; onIgnoreApp() },
             )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(if (watching) R.string.watch_updates_off else R.string.watch_updates_on)) },
+                onClick = { open = false; onToggleWatch() },
+            )
         }
     }
 }
 
 @Composable
-private fun UpdateButton(state: InstallState, onUpdate: () -> Unit) {
+private fun UpdateButton(state: InstallState, onConfirm: () -> Unit, onUpdate: () -> Unit) {
     when (state) {
         InstallState.Resolving, InstallState.Installing, InstallState.Queued -> OrbitProgressRing(null)
+        InstallState.WaitingForUser -> GhostButton(stringResource(R.string.waiting_confirm_action), onConfirm)
+        InstallState.Ready -> GlowButton(stringResource(R.string.ready_install), onUpdate)
         is InstallState.Paused -> OrbitProgressRing(state.progress)
         is InstallState.NeedsApproval -> Text("!", color = OrbitColors.Star, style = MaterialTheme.typography.titleLarge)
         is InstallState.Downloading -> OrbitProgressRing(state.progress)

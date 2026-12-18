@@ -42,7 +42,8 @@ class PlayStoreRepository(
     private val diskCache: java.io.File? = null,
     private val accounts: AccountSource,
     private val locale: () -> Locale = { Locale.getDefault() },
-    private val device: DeviceProfile = DeviceRegistry.default,
+    /** The device Play is asked as; read on every session so a settings change applies at once. */
+    private val device: () -> DeviceProfile = { DeviceRegistry.default },
 ) {
     private val engine = OkHttpEngine(http)
 
@@ -51,7 +52,7 @@ class PlayStoreRepository(
     // language change [refresh] re-mints the session in the new locale.
     private val sessions = DefaultPlaySessions(
         engine = engine,
-        device = { device },
+        device = { device() },
         locale = { accounts.currentSession()?.locale ?: locale() },
         authenticated = AuthSessionSource { accounts.currentSession() },
     )
@@ -61,6 +62,9 @@ class PlayStoreRepository(
     private val sessionFactory = SessionFactory(engine)
 
     val isSignedIn: Boolean get() = accounts.currentSession() != null
+
+    /** The device Play is asked as right now (a live read of the lambda, for tests). */
+    internal fun currentDevice(): DeviceProfile = device()
 
     /** Short-lived memory cache: going back to a list or an app is instant, and stays fresh. */
     private val cache = object : LinkedHashMap<String, Pair<Long, Any>>(64, 0.75f, true) {
@@ -365,20 +369,25 @@ class PlayStoreRepository(
     }
 
     /**
-     * Re-checks a stored account on launch. When Play no longer accepts the session, asks microG
-     * for a fresh token via [freshToken] and mints a new one. Returns false when microG cannot
-     * give a token without the user (account removed or consent needed): sign in again.
+     * Re-checks a stored account on launch and after a language or device-profile change. When
+     * Play no longer accepts the session, or it was minted for another locale or device, asks
+     * microG for a fresh token via [freshToken] and mints a new one. Returns false only when Play
+     * rejects the credentials outright (sign in again); when microG cannot answer silently the
+     * old session is kept and the re-mint is retried on the next launch.
      */
     suspend fun refresh(account: StoredAccount, freshToken: suspend () -> String?): Boolean =
         withContext(Dispatchers.IO) {
             try {
                 val sameLocale = account.session.locale == locale()
-                if (sameLocale && sessionFactory.validate(account.session, expectedDevice = device)) return@withContext true
+                // validate() fails without a network call when the session's device fingerprint differs.
+                val sameDevice = sessionFactory.validate(account.session, expectedDevice = device())
+                if (sameLocale && sameDevice) return@withContext true
                 val session = if (account.aasToken != null) {
                     mint(account.email, account.aasToken, TokenType.AAS)
                 } else {
-                    // Only a language change and microG cannot answer silently: keep the old session.
-                    mint(account.email, freshToken() ?: return@withContext !sameLocale, TokenType.AUTH)
+                    // microG cannot answer silently (consent needed, or a hiccup): never drop the account
+                    // for that; keep the old session and try the re-mint again next launch.
+                    mint(account.email, freshToken() ?: return@withContext true, TokenType.AUTH)
                 }
                 accounts.replaceSession(account.email, session)
                 true
@@ -396,7 +405,7 @@ class PlayStoreRepository(
             email = email,
             token = token,
             tokenType = type,
-            device = device,
+            device = device(),
             locale = locale(),
         )
 
@@ -457,3 +466,10 @@ internal object Fresh {
         return FreshApps(list.sortedByDescending { it.second }.map { it.first }.take(max), days)
     }
 }
+
+/**
+ * The device profile a stored settings id names: a bundled id resolves to its profile, null or an
+ * id the library no longer bundles falls back to this device, never crashes.
+ */
+internal fun resolveDevice(id: String?): DeviceProfile =
+    id?.let { runCatching { DeviceRegistry.byId(it) }.getOrNull() } ?: DeviceRegistry.default

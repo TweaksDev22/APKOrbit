@@ -26,7 +26,8 @@ class ApkBackup(private val context: Context) {
         const val APK_MIME = "application/vnd.android.package-archive"
     }
 
-    data class Restorable(val packageName: String, val apks: List<File>)
+    /** [hasObb]: the archive carried expansion files (OBB) that APKOrbit does not install. */
+    data class Restorable(val packageName: String, val apks: List<File>, val hasObb: Boolean = false)
 
     private fun sources(packageName: String): List<File> {
         val info = context.packageManager.getApplicationInfo(packageName, 0)
@@ -142,18 +143,28 @@ class ApkBackup(private val context: Context) {
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    /** Unpacks an `.apk`, `.apks` or `.xapk` the user picked, ready for the installer. */
+    /**
+     * Unpacks an `.apk`, `.apks`, `.xapk` or `.apkm` the user picked, ready for the installer.
+     * APKs anywhere in the archive are taken (by file name); `.obb` entries are only noted in
+     * [Restorable.hasObb], as writing them needs storage access the app does not have.
+     */
     suspend fun prepareRestore(uri: Uri): Restorable = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
         val raw = File(dir, "picked")
         context.contentResolver.openInputStream(uri)!!.use { input -> raw.outputStream().use { input.copyTo(it) } }
+        var hasObb = false
         val apks = if (isZipOfApks(raw)) {
             val out = mutableListOf<File>()
             ZipInputStream(raw.inputStream()).use { zip ->
-                generateSequence { zip.nextEntry }.filter { !it.isDirectory && it.name.endsWith(".apk") }.forEach { entry ->
-                    val f = File(dir, File(entry.name).name)
-                    f.outputStream().use { zip.copyTo(it) }
-                    out += f
+                generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach { entry ->
+                    when {
+                        isApkEntry(entry.name) -> {
+                            val f = File(dir, File(entry.name).name)
+                            f.outputStream().use { zip.copyTo(it) }
+                            out += f
+                        }
+                        isObbEntry(entry.name) -> hasObb = true
+                    }
                 }
             }
             raw.delete()
@@ -165,13 +176,16 @@ class ApkBackup(private val context: Context) {
         val base = apks.firstOrNull { it.name == "base.apk" } ?: apks.first()
         @Suppress("DEPRECATION")
         val info = context.packageManager.getPackageArchiveInfo(base.absolutePath, 0) ?: error("Not an Android app")
-        Restorable(info.packageName, apks)
+        Restorable(info.packageName, apks, hasObb)
     }
 
-    /** An APK is itself a zip; an .apks bundle is a zip whose entries are APKs. */
+    /** An APK is itself a zip; an .apks/.xapk/.apkm bundle is a zip whose entries (at any depth) are APKs. */
     private fun isZipOfApks(file: File): Boolean = runCatching {
         ZipInputStream(file.inputStream()).use { zip ->
-            generateSequence { zip.nextEntry }.take(64).any { it.name.endsWith(".apk") }
+            generateSequence { zip.nextEntry }.take(64).any { !it.isDirectory && isApkEntry(it.name) }
         }
     }.getOrDefault(false)
+
+    private fun isApkEntry(name: String) = name.endsWith(".apk", ignoreCase = true)
+    private fun isObbEntry(name: String) = name.endsWith(".obb", ignoreCase = true)
 }

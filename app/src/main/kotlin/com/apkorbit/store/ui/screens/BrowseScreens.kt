@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -409,15 +410,53 @@ fun HistoryScreen(onApp: (String) -> Unit, onBack: () -> Unit) {
             return
         }
         val total = entries.filter { it.success }.sumOf { it.sizeBytes }
+        val month = remember(entries) { MonthStats.of(entries) }
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp), modifier = Modifier.navigationBarsPadding()) {
             item {
-                Row(Modifier.fillMaxWidth().padding(16.dp).glass(MaterialTheme.shapes.large).padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Column(Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 8.dp).glass(MaterialTheme.shapes.large).padding(16.dp)) {
+                    Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.titleMedium, color = OrbitColors.Teal)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        listOf(
+                            pluralStringResource(R.plurals.stats_updates, month.updates, month.updates),
+                            pluralStringResource(R.plurals.stats_installs, month.installs, month.installs),
+                            stringResource(R.string.stats_downloaded, formatBytes(month.downloadedBytes)),
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim,
+                    )
+                    if (month.savedBytes > 0) {
+                        Text(stringResource(R.string.stats_saved, formatBytes(month.savedBytes)), style = MaterialTheme.typography.bodyMedium, color = OrbitColors.TextDim)
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 16.dp).glass(MaterialTheme.shapes.large).padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Stat(entries.count { it.success && it.kind == HistoryEntry.Kind.INSTALL }.toString(), stringResource(R.string.history_installs))
                     Stat(entries.count { it.success && it.kind == HistoryEntry.Kind.UPDATE }.toString(), stringResource(R.string.history_updates))
                     Stat(formatBytes(total), stringResource(R.string.history_downloaded))
                 }
             }
             items(entries, key = { it.packageName + it.timeMillis }) { e -> HistoryRow(e) { onApp(e.packageName) } }
+        }
+    }
+}
+
+/** What happened this calendar month, from the successful history lines. */
+data class MonthStats(val updates: Int, val installs: Int, val downloadedBytes: Long, val savedBytes: Long) {
+    companion object {
+        fun of(entries: List<HistoryEntry>, now: Long = System.currentTimeMillis()): MonthStats {
+            val start = java.util.Calendar.getInstance().apply {
+                timeInMillis = now
+                set(java.util.Calendar.DAY_OF_MONTH, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val month = entries.filter { it.success && it.timeMillis >= start && it.timeMillis <= now }
+            return MonthStats(
+                updates = month.count { it.kind == HistoryEntry.Kind.UPDATE },
+                installs = month.count { it.kind == HistoryEntry.Kind.INSTALL },
+                downloadedBytes = month.sumOf { it.sizeBytes },
+                savedBytes = month.sumOf { it.savedBytes },
+            )
         }
     }
 }
